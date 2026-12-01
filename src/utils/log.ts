@@ -8,7 +8,7 @@ import type { LogLevel } from '../settings/model';
  *
  * 只有两个输出口，是因为 obsidianmd 的 no-console 规则只放行
  * `console.warn / error / debug`（`log` 与 `info` 会判为"没必要的日志"）。
- * 所以常规信息也走 `console.debug` —— 反正它同样由「日志级别」设置控制。
+ * 所以常规信息也使用 `console.debug` —— 反正它同样由「日志级别」设置控制。
  */
 
 const LEVEL_RANK: Record<LogLevel, number> = { silent: 0, error: 1, debug: 2 };

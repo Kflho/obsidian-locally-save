@@ -145,7 +145,7 @@ export interface ApplyOptions {
 	 * - `mirror`（界面上的手动应用一律用它）：**应用完仓库 == 包送到的状态** ——
 	 *   包里点名的用包里的版本（本地那份进回收目录）、`header.deleted` 点名的照删、
 	 *   本地多出来的也移到回收目录。完整备份与更新包走的是同一套语义；
-	 * - `normal`（不填时的默认）：走 `planSync` 三方比对 —— 本地改过的保留、分歧留两份、
+	 * - `normal`（不填时的默认）：使用 `planSync` 做三方比对 —— 本地改过的保留、分歧留两份、
 	 *   我独有的文件不动。**只有自动接收（`incoming.ts`）与串联（`chain.ts`）在用**：
 	 *   那条路的边界是"只应用不会动到本地已有东西的包"，合并语义正好对上；
 	 * - `listed-wins` / `bundle-wins`：引擎里还留着（测试覆盖），界面上已经不给选。
@@ -530,7 +530,7 @@ export interface ApplyResult {
 	/**
 	 * **这一趟"动手的路径"到底落成了没有**（`collectApplyProblems` 逐条核对）：
 	 * 写 / 改名 / 删 / 补建的空文件夹。`ok === false` 表示计划说会到位的没到位 ——
-	 * 调用方据此走 `recoverToBaselineAndApply`（强制回退到基准再应用一遍）。
+	 * 调用方据此执行 `recoverToBaselineAndApply`（强制回退到基准再应用一遍）。
 	 *
 	 * **本地多出来的文件不算问题**：那是"我这一半"，本来就该由下一次导出带回去。
 	 */
@@ -714,7 +714,7 @@ function resolveAnchor(
 		? '「仅拉」要求应用完与对面严格相等，本机这一半不能留'
 		: baseListing === null || mine === null
 			? '本机记录里没有可比对的基准清单（老状态文件），说不清"我相对起点改了什么"'
-			: `包的起点是第 ${theirs ?? '?'} 版，并不比本机的基准（第 ${mine} 版）靠后 —— 接上去等于往回走`;
+			: `包的起点是第 ${theirs ?? '?'} 版，并不比本机的基准（第 ${mine} 版）靠后 —— 接上去等于回退`;
 	return {
 		hint: {
 			file: source.file,
@@ -981,7 +981,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	/**
 	 * **这次用哪一档**：
 	 * - 完整备份：一律镜像（0.10 的硬规矩）；
-	 * - **接上后续基准**（`anchor`）：走 `normal` 三方合并（祖先 ＝ 我记的基准、
+	 * - **接上后续基准**（`anchor`）：使用 `normal` 做三方合并（祖先 ＝ 我记的基准、
 	 *   对方 ＝ 那份完整备份的整份内容 ＋ 包的条目），本机相对祖先的改动**保留**；
 	 *   冲突一律听包的（`remote-wins`），本地那一份进回收目录；
 	 * - 其余照调用方要的。
@@ -1042,7 +1042,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 *
 	 * 为什么需要它：本机那份记录只是"上一次我这边记下的样子"—— 接收方明明停在
 	 * "对方发过的中间版本"上（包的 `history` 里写着那一版）时，记录过旧会让它被判成
-	 * "本地改动"，于是不走 `history` 那条路，白留一个冲突副本。
+	 * "本地改动"，于是不经过 `history` 那条路，白留一个冲突副本。
 	 *
 	 * **为什么不能无条件压过本机记录**（0.16.14，用户报的"我删了又被撤回"）：
 	 * 更新包是**累积**的，包里那个 `base` 取自**起点那份完整备份**，它可能比"我上次交换到的
@@ -1523,7 +1523,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	// - **完整备份镜像**：删 —— 它的承诺就是"仓库和包完全一样"（文件如此，目录也该如此）；
 	// - 更新包（`normal`）：只删**基准里记过**的（＝对方删过它），本机新建的留着，
 	//   还要看「同步删除」开关。
-	// 执行时只走 `rmdir`（非空必然失败），所以判断错了也只会"没删掉"，不会连带删掉有内容的目录。
+	// 执行时只用 `rmdir`（非空必然失败），所以判断错了也只会"没删掉"，不会连带删掉有内容的目录。
 	const bundleDirs = dirsInBundle(header);
 	/**
 	 * 这个包**记没记**空文件夹。
@@ -1684,7 +1684,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			}
 			// 这一趟**别的**移动刚送到的目标（同一个目标两条移动）：包里自相矛盾，拒绝
 			if (movedTo.has(move.to) && !local.files.has(move.to)) {
-				throw new Error(`包里要把 ${move.from} 改名成 ${move.to}，但本地目标已经存在：先把它移走`);
+				throw new Error(`包里要把 ${move.from} 改名成 ${move.to}，但本地目标已经存在：先把它移到别处`);
 			}
 			/**
 			 * **源和目标同时在，不一定是冲突**：累积更新包里同一条移动会一直带着，
@@ -1696,7 +1696,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			let replace = false;
 			if (targetTaken) {
 				if (!strict) {
-					throw new Error(`包里要把 ${move.from} 改名成 ${move.to}，但本地目标已经存在：先把它移走`);
+					throw new Error(`包里要把 ${move.from} 改名成 ${move.to}，但本地目标已经存在：先把它移到别处`);
 				}
 				replace = true;
 				moveReplacements++;
@@ -1902,7 +1902,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 		/** 目标是同名文件：整棵移动过去、把那一个文件替换掉（只有严格档会走到这儿） */
 		if (targetIsFile) {
 			if (!strict) {
-				throw new Error(`包里要把文件夹 ${move.from} 移到 ${move.to}，但本地目标已经存在：先把它移走`);
+				throw new Error(`包里要把文件夹 ${move.from} 移到 ${move.to}，但本地目标已经存在：先把它移到别处`);
 			}
 			for (const file of sourceUnder) {
 				const disk = plannedFiles.get(file);
@@ -1931,7 +1931,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 		 * 目标上已有的（同一份）不动、目标上占着别的版本时，按严格档把它移进回收目录，标记为「冲突」。
 		 */
 		if (!strict) {
-			throw new Error(`包里要把文件夹 ${move.from} 移到 ${move.to}，但本地目标已经存在：先把它移走`);
+			throw new Error(`包里要把文件夹 ${move.from} 移到 ${move.to}，但本地目标已经存在：先把它移到别处`);
 		}
 		relocatePoint();
 		for (const file of sourceUnder) {
@@ -2006,7 +2006,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			if (deliveredFiles[file]) continue;
 			deletes++;
 			if (!localDeleted.has(file)) localExtras++;
-			// 走 `delete` 动作：开着回收目录时它们都进回收目录，可以恢复
+			// 使用 `delete` 动作：开着回收目录时它们都进回收目录，可以恢复
 			actions.push({ kind: 'delete', path: file });
 		}
 	}
@@ -2962,7 +2962,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 			/**
 			 * 源的记录可能来自两处：应用前的 `contentBefore`，和**这一趟前面几跳刚搬过来**的
 			 * `freshAnchor`（链式改名：旧 → 中间 → 最终，同一个包里两条 rename）。
-			 * 只搬 `contentBefore` 的话，中间那一跳的记录会留在 `freshAnchor` 里 ——
+			 * 只移动 `contentBefore` 的话，中间那一跳的记录会留在 `freshAnchor` 里 ——
 			 * `nextFullFiles` 拼出来就有一条"磁盘上已经不在"的假记录。
 			 */
 			const under = [...Object.keys(contentBefore), ...Object.keys(freshAnchor)]

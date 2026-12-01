@@ -359,7 +359,7 @@ export function describeGitConnection(plugin: LocallySavePlugin): string {
 /**
  * 「测试连通性」：git 装没装、远程连不连得上、SSH / 凭据行不行。
  *
- * **不依赖本地仓库**（还没接入也能测）：直接用设置里的地址跑 `git ls-remote`。
+ * **不依赖本地仓库**（还没接入也能测）：直接用设置里的地址执行 `git ls-remote`。
  * 只读，不改任何东西；失败时说下一步（SSH 接入 / 先终端 pull 一次）。
  */
 export async function checkGitConnectivity(plugin: LocallySavePlugin): Promise<void> {
@@ -489,7 +489,7 @@ function hhmm(ms: number): string {
 /**
  * 首次接入：把同步包文件夹初始化成 git 仓库、接上远程（只做这一次）。
  *
- * 之后所有同步都走 `syncGitNow` —— 用户不点这个按钮，插件不会自己往文件夹里写 `.git`。
+ * 之后所有同步都使用 `syncGitNow` —— 用户不点这个按钮，插件不会自己往文件夹里写 `.git`。
  */
 export async function connectGitRemote(plugin: LocallySavePlugin): Promise<void> {
 	if (!plugin.settings.gitEnabled) {

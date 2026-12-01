@@ -690,7 +690,7 @@ function applyOptionsFor(plugin: LocallySavePlugin, file: string): ApplyOptions 
 /**
  * 把"刚合并完的状态"导成更新包（欠账回传，git 方向 `both` 用）。
  *
- * 为什么不能走 `exportBundlesNow`：那条路第一步就是"自上次导出以来有没有变化"，
+ * 为什么不能使用 `exportBundlesNow`：那条路第一步就是"自上次导出以来有没有变化"，
  * 应用刚落完盘、状态刚写成合并后的样子 —— 它会判成"没变化"直接返回。
  * 这里直接调引擎：它按"自基准以来变过的文件"挑，合并进来的对方改动也在里面。
  * 失败只记日志：这一轮已经应用成功了，回传下次同步还能补。

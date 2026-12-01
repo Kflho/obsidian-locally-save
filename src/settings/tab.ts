@@ -86,7 +86,7 @@ export class LocallySaveSettingTab extends PluginSettingTab {
 	/**
 	 * 画一行按钮（导出同步包、打开包、看说明这类）。
 	 *
-	 * 声明式那边走 `render`，拿到的同样是一个 Setting —— 两条路画出来一模一样，
+	 * 声明式那边使用 `render`，拿到的同样是一个 Setting —— 两条路画出来一模一样，
 	 * 不会出现"新版 Obsidian 上按钮不见了"。
 	 */
 	private renderAction(containerEl: HTMLElement, action: ActionSpec, settings: PluginSettings): void {
