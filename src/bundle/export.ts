@@ -1049,7 +1049,7 @@ async function findExistingCheckpoint(
 	return null;
 }
 
-/** 「导出预览」要看的东西：这次会装哪些文件、点名删哪些、大概多大 */
+/** 「导出预览」要看的东西：本次会装入哪些文件、点名删除哪些、估算大小 */
 export interface BundleExportPreview {
 	mode: BundleMode;
 	fileCount: number;
