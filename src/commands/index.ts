@@ -58,7 +58,7 @@ export function registerCommands(plugin: LocallySavePlugin): void {
 	register(plugin, 'sync-now', '立即同步（导出、推送与拉取）', () => syncNow(plugin));
 	register(plugin, 'sync-preview', '预览本次导出的内容', () => previewBundleExport(plugin));
 
-	// 下面两条是 0.8.0 删除的副本通道留下的 ID：**ID 不变**（用户的快捷键还认它们），
+	// 下面两条是 0.8.0 删除的副本通道留下的 ID：**ID 不变**（用户的快捷键仍然使用它们），
 	// 现在接到 git 远程仓库的"推 / 拉"上 —— 语义正好是当年那两个方向。
 	register(plugin, 'upload-to-copy', '推送本电脑的改动', () => uploadNow(plugin));
 	register(plugin, 'download-from-copy', '拉取其他电脑的改动', () => downloadNow(plugin));

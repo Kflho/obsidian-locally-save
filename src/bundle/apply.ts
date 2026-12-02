@@ -208,7 +208,7 @@ export interface ApplyReport {
 	 * 跟我上一份应用不一致是常态。拿它比只会误报 —— 用户报告的现场：回退到第 112 版完整备份
 	 * （内容严格等于 112），再应用一份「112 → 最新」的更新包，却被提示「中间可能还有一份没到」。
 	 * 真正该拦的（基准不是同一份）由 `checkAncestor` 拦并指路；"本地仍使用我发过的中间版本"
-	 * 由条目的 `history` 认（`historyMatches`）。字段留着只为老代码/老包兼容，界面不再据此提示。
+	 * 由条目的 `history` 判断（`historyMatches`）。字段留着只为老代码/老包兼容，界面不再据此提示。
 	 */
 	parentMatches: boolean;
 	/** 本地落后几代（正数＝还没应用基准那个完整备份） */
@@ -255,7 +255,7 @@ export interface ApplyReport {
 	/**
 	 * **差分更新包要送到的那份完整备份的校验值**（普通更新包 / 旧包没有 → null）。
 	 *
-	 * 用来认出这种情况：这个包的目的地**正好就是我这边的基准** ——
+	 * 用来识别出这种情况：这个包的目的地**正好就是我这边的基准** ——
 	 * 那它点名要送的东西我全都有，应用它不会改动任何文件（用户实测遇到过：
 	 * 把"第 32 → 36 代"的包发给一台**已经基准是第 36 版**上的机器，
 	 * 那边只看到一句"基准不一致"，看不出这是无需变更）。
@@ -314,7 +314,7 @@ export interface ApplyReport {
 	pendingDeletes: number | null;
 	/** 同步程度：已一致 / 总条目（0–100） */
 	syncPercent: number;
-	/** 会认出来的移动（改名/移目录） */
+	/** 会识别出来的移动（改名/移目录） */
 	moves: number;
 	/**
 	 * 其中"目标位置已经有东西"的移动（严格档会先把那份移到回收目录的「冲突」再搬）。
@@ -822,7 +822,7 @@ function checkAncestor(state: PluginState, header: BundleHeader): AncestorCheck 
 		 *
 		 * 光有 `viaHashes` 还不够（用户实测）的原因：**中间隔了一份完整备份**之后，
 		 * 旧的那些环会被那份完整备份清掉（`removeSupersededChanges`：完整清单取代老环），
-		 * 于是"沿来路认点"就识别不出对方用哪 —— 而内容上他确实在路线上，算一遍就能证明。
+		 * 于是"沿来路确定点"就识别不出对方用哪 —— 而内容上他确实在路线上，算一遍就能证明。
 		 * （0.14 起新包不再写 `viaHashes` 了，这一条判据是主力。）
 		 */
 		if (landsOnTarget(state, header)) {
@@ -1142,7 +1142,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 
 	/**
 	 * **本机当前使用的这一份完整备份**（`state.bundle.fullFiles`）—— 只在三处当"原版参考"：
-	 * 只拉那台恢复本机误改（`restore`）、移动自愈（记录被旧版本丢失时认出"这还是起点的树"），
+	 * 只拉那台恢复本机误改（`restore`）、移动自愈（记录被旧版本丢失时识别出"这还是起点的树"），
 	 * 以及**接上后续基准**（`catchUp`）那种方式的**三方比较祖先**（见 `resolveAnchor`）。
 	 * 别拿它当"我这边内容的内容"（见下面 `contentBefore`）。
 	 */
@@ -1256,7 +1256,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			 * "本地动过没有"：跟**本机当前使用的那份完整备份**比。仍使用我自己发过的某一版**不算**本地改动 ——
 			 * 新模型下这是常态（对方以同一份完整备份为基准，我多半刚应用过他上一份更新包，
 			 * 那些文件相对这份完整备份当然"变过"）。判据就是条目带的 `history`（见 `export.ts`），
-			 * 不认它的话每应用一份累积包都会把对方自己发来的东西当成本地改动备份一遍。
+			 * 不采用它的话每应用一份累积包都会把对方自己发来的东西当成本地改动备份一遍。
 			 */
 			const localChanged = base
 				? (here.size !== base.size || Math.abs(here.mtime - base.mtime) > TOLERANCE)
@@ -1626,7 +1626,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 				if (contentBefore[from]) relocations.push({ from, to: move.to });
 				continue;
 			}
-			// 源和目标都没有：可能停在某个中间路径上（按记录认出来当源），
+			// 源和目标都没有：可能停在某个中间路径上（按记录识别出来当源），
 			// 也可能后面还有一条链式移动接着搬（老包）；都没有就是真不一致。
 			if (!disk && !targetRecord) {
 				const alias = aliasSourceForFile(move, plannedFiles, deliveredFiles, localDeleted);
@@ -1727,7 +1727,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 		/**
 		 * **源目录可能停在某个中间路径上**（0.17）：包里只留"基准 → 现在"这一条目录移动，
 		 * 上一份包把它搬成的中间目录由删除清单点名（`state.bundle.ghosts`）。
-		 * 两个目录都不在时按"子树里的文件与起点那一份逐条一致"认出中间目录（`aliasSourceForDir`），
+		 * 两个目录都不在时按"子树里的文件与起点那一份逐条一致"识别出中间目录（`aliasSourceForDir`），
 		 * 整棵移动过去；识别不出来才报错（走强制回退）。
 		 */
 		let fromDir = move.from;
@@ -1821,7 +1821,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 		if (!sourceDir || sourceUnder.length === 0) {
 			/**
 			 * **仍使用中间目录**（0.17）：包里只有"基准 → 现在"这一条移动，上一份包已经把它
-			 * 搬成了某个中间目录；那个目录在删除清单里点着名。按子树的文件逐条一致认出来，
+			 * 搬成了某个中间目录；那个目录在删除清单里点着名。按子树的文件逐条一致识别出来，
 			 * 从这里整棵移动过去 —— 不必先镜像回基准。
 			 */
 			if (!sourceDir) {
@@ -1834,7 +1834,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 					sourceDir = sourceUnder.length > 0 || await dirExists(fromAbs);
 				}
 			}
-			// 认出中间那一跳了（真有文件在）：往下走正常的"整棵移动过去 / 按文件并"
+			// 识别出中间那一跳了（真有文件在）：往下走正常的"整棵移动过去 / 按文件并"
 			if (!sourceDir || sourceUnder.length === 0) {
 				if (targetDir) {
 					relocatePoint();
@@ -2262,7 +2262,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
  * `base` 版本（条目与点名删除都带着）、点名的删除按 `base` 加回来 —— 得到的正是
  * **对方导出时当前使用的那个版本**（更新包的每个 `base` 一律取自那份完整备份的清单，见 `export.ts`）。
  *
- * **必须用头部那个 `baselineHash` 验一遍**才一致号：差一条都不认。
+ * **必须用头部那个 `baselineHash` 验一遍**才一致号：差一条都不算一致。
  * 验不过（旧包没带 base / 有些条目没写成 / 目标版本里混进了起点上没有的东西）就返回 `null` ——
  * 宁可不动基准，也不能把一个假点记上去（那会让两边的"以同一份完整备份为基准"变成谎话）。
  */
@@ -2303,7 +2303,7 @@ interface BaselineBundleSource {
 }
 
 /**
- * **移动的源停在某个中间路径上时，认出那一条**（0.17）。
+ * **移动的源停在某个中间路径上时，识别出那一条**（0.17）。
  *
  * 出现这种情况的原因：更新包只留"基准 → 现在"这一条移动；接收方如果应用过
  * **中间那一份**包（或者手工搬过），文件现在就躺在某个中间路径上 —— 那个路径在
@@ -2337,11 +2337,11 @@ function aliasSourceForFile(
 }
 
 /**
- * **目录移动的源仍使用某个中间目录时，认出那一条**（0.17）。
+ * **目录移动的源仍使用某个中间目录时，识别出那一条**（0.17）。
  *
  * 与文件那条同理，判据换成整棵子树：起点清单里 `from/` 底下每一条相对路径，
  * 在候选前缀下都得有一条**记录一致**的文件；候选前缀从"盘上那些不在目标版本里的路径"里凑出来。
- * 候选唯一才认 —— 识别不出来就返回 null（调用方报错、走强制回退，别猜着搬）。
+ * 候选唯一才算 —— 识别不出来就返回 null（调用方报错、走强制回退，别猜着搬）。
  */
 function aliasSourceForDir(
 	move: { from: string; to: string },
@@ -2419,7 +2419,7 @@ function baselineSearchDirs(options: ApplyOptions): string[] {
 /**
  * 按**基准校验值**在包目录里找一份完整备份。
  *
- * 认校验值不认文件名（重算 `baselineOfFullBundle(entries)`，见 `bundle/baseline.ts`）：
+ * 以校验值为准，不看文件名（重算 `baselineOfFullBundle(entries)`，见 `bundle/baseline.ts`）：
  * 用户可能把包改过名、移过目录，按名字找必然找不到；而校验值是包里清单算出来的，
  * 换个名字也还是它。找不到返回 null（调用方决定是报错还是走别的路）。
  *
@@ -2765,7 +2765,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 		if (await removeEmptyDir(toNative(options.vaultRoot, dir))) result.foldersRemoved++;
 	}
 
-	// 认祖归宗 + 版本对齐
+	// 沿来路对齐 + 版本对齐
 	const state = await loadState(options.stateFile);
 	state.lineage = plan.info.header.lineage;
 	/**
@@ -2856,7 +2856,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 		}
 	}
 	/**
-	 * **做完之后逐条核对**：计划里说"要到位"的东西真到位了吗？
+	 * **做完之后逐条核对**：计划里要求到位的项目，逐项确认是否到位。
 	 *
 	 * 只看这个计划**动手的路径**（写 / 改名 / 删 / 补建目录），不看"仓库里有没有别的文件" ——
 	 * 本机多出来的东西（"我这一半"）不是错误，它本来就该由下一次导出带回去。
@@ -3088,7 +3088,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 	 * 或只拉那台还没恢复完，都可能有），那些改动在"点之上"，不算没写成。
 	 * 但文件没写成 / 文件夹删不掉时，本次只是"改了大部分"；这时把点换过去就是谎报基准 ——
 	 * 用户报告的现场：应用 100 代完整备份之后列表标着「← 本机现在的基准」、版本却还是 108、
-	 * 内容校验值也不一致，之后导出的包全无法应用。旧包没记内容校验值时没法对账，照老规矩认。
+	 * 内容校验值也不一致，之后导出的包全无法应用。旧包没记内容校验值时没法对账，照老规矩处理。
 	 */
 	const wantsBaseline = isFull || plan.info.header.targetFullBundle === true;
 	/** 写入 / 删除 / 建目录都成了；这一步决定"基准能不能换过去" */
@@ -3379,7 +3379,7 @@ export async function applyBundle(options: ApplyOptions): Promise<{ plan: ApplyP
 }
 
 /**
- * **做完之后逐条核对：计划里说"要到位"的东西真到位了吗？**
+ * **做完之后逐条核对**：逐项确认计划要求到位的项目。
  *
  * 只看这个计划**动手的路径**，不看"仓库里有没有别的文件" ——
  * 本机多出来的（"我这一半"）不是错误，它本来就该由下一次导出带回去。
@@ -3454,7 +3454,7 @@ async function collectApplyProblems(
  * 用户的原话："有完整备份和对应更新包的情况下，是包括了所有信息，一定能更新成功的。"
  * 所以不再逐条猜"本机这一处改动该合"的做法：
  *
- * 1. 找到**我停在的那一份完整备份**（`findBaselineBundle`：重算校验值，不认文件名）；
+ * 1. 找到**我停在的那一份完整备份**（`findBaselineBundle`：重算校验值，不采用文件名）；
  * 2. 把它按**完全镜像**应用一遍 —— 仓库回到那个基准，本机多出来 / 改过的进回收目录；
  * 3. 再把这份更新包重新算、重新应用 —— 起点严格相等，包送到的状态是确定的；
  * 4. 结果里带上 `recovered`，界面据此说清"做了强制回退"。

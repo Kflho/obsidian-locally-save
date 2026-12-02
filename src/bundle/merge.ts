@@ -245,7 +245,7 @@ export async function mergeBundleGroup(options: MergeOptions, plan: MergePlan): 
 	type Mention = { kind: 'entry'; entry: BundleEntry; link: number } | { kind: 'deleted'; item: BundleDeletedEntry; link: number };
 	const finalMention = new Map<string, Mention>();
 	const headBase = new Map<string, { size?: number; mtime?: number; hash?: string }>();
-	/** 中间版本：这一路上它经历过的那些版（被合并掉的环落出来的那一版），给"跳过几个包"的接收方认 */
+	/** 中间版本：这一路上它经历过的那些版（被合并掉的环落出来的那一版），给"跳过几个包"的接收方判断 */
 	const history = new Map<string, { size: number; mtime: number }[]>();
 	const pushHistory = (rel: string, record: { size: number; mtime: number }) => {
 		const list = history.get(rel) ?? [];

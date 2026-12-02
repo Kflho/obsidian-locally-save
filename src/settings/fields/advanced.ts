@@ -84,7 +84,7 @@ export const ADVANCED_SECTION: FieldSection = {
 				{
 					key: 'autoApplyIncomingBoth',
 					name: '同步方向为双向时自动应用更新包（不确认）',
-					desc: '启用 Git 且同步方向为双向时，收到更新包不再确认，直接按其他电脑状态覆盖本电脑；会覆盖或删除本地文件（移到回收站）。供无人值守场景使用，默认关闭。',
+					desc: '启用 Git 且同步方向为双向时，收到更新包不再确识别，直接按其他电脑状态覆盖本电脑；会覆盖或删除本地文件（移到回收站）。供无人值守场景使用，默认关闭。',
 					control: { type: 'toggle' },
 					coerce: value => coerceBoolean(value, DEFAULT_SETTINGS.autoApplyIncomingBoth),
 				},

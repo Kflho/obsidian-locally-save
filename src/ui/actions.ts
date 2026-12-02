@@ -118,7 +118,7 @@ let syncing = false;
  * `quiet`：自动触发传 true —— "没有变化、没生成包"这种**正常结果**只写状态栏与日志，
  * 不弹通知（不然每 5 分钟的定时导出都在眼前闪一条）。真写出了包、或者失败了，照样弹。
  * `silent`：「立即同步」用 —— 它自己拼一句总结，不要让这里先弹一条。
- * `defaultWhenOff`：两个自动导出开关都没开时也给个默认（有基准导更新包、没基准导完整备份）。
+ * `defaultWhenOff`：两个自动导出开关都没开时也给个默判断（有基准导更新包、没基准导完整备份）。
  */
 export async function exportBundlesNow(
 	plugin: LocallySavePlugin,
@@ -575,7 +575,7 @@ async function scanVault(plugin: LocallySavePlugin): Promise<Inventory> {
  * 仓库自上次导出以来有变化吗（没有就不写任何包）。
  *
  * **判据是内容内容校验值，不是 mtime**：只 touch / 网盘重写会把大小和修改时间改掉，
- * 内容一个字没变；拿 mtime 判会白写一份「更新包」，对面收到又提示确认，来回滚。
+ * 内容一个字没变；拿 mtime 判会白写一份「更新包」，对面收到又提示确识别，来回滚。
  * 老状态文件没有 stateId 时才退回 mtime 判据。
  */
 async function hasContentChanges(plugin: LocallySavePlugin, state: PluginState, inventory: Inventory): Promise<boolean> {
@@ -718,8 +718,8 @@ async function exportMergedState(plugin: LocallySavePlugin, base: string): Promi
  * **「方向」决定接收怎么做**（0.15 起；改之前先读 `bundle/incoming.ts` 的 `IncomingPolicy`）：
  * - `download`（仅拉）：完整备份也收，会删 / 覆盖的也照做 —— 目标是对面那一点
  *   （`mirror` ＋ `alignToPeer`），本机被覆盖 / 删掉的东西进回收目录；这台机器**不写包**；
- * - `both`（双向）：默认收到先弹一句确认（写清会写 / 删 / 覆盖几个），确认后才应用；
- *   用户显式打开 `autoApplyIncomingBoth` 时跳过确认，直接按仅拉的镜像策略应用（无人值守）；
+ * - `both`（双向）：默认收到先弹一句确判断（写清会写 / 删 / 覆盖几个），确认后才应用；
+ *   用户显式打开 `autoApplyIncomingBoth` 时跳过确识别，直接按仅拉的镜像策略应用（无人值守）；
  *   应用完由下面那段"回传"把本机改动导出回去；
  * - `upload`（仅推）：根本不该走到这里（只发不收，见下面的 `wantsIncoming`）。
  */

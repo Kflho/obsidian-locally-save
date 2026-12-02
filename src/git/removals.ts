@@ -30,7 +30,7 @@ function fileOf(baseDir: string): string {
 	return path.join(path.resolve(baseDir), REMOVALS_FILE);
 }
 
-/** 远程仓库相对路径（正斜杠）：外部传绝对路径也认 */
+/** 远程仓库相对路径（正斜杠）：外部传绝对路径也支持 */
 export function shelfRelative(baseDir: string, file: string): string {
 	const rel = path.relative(path.resolve(baseDir), path.resolve(file));
 	return rel.split(path.sep).join('/');

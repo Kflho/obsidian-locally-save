@@ -158,7 +158,7 @@ export interface ExportOptions {
 	 *
 	 * 流程自己发起的那次导出要写：应用前"先把我的改动存成包"——
 	 * 不写的话用户在更新记录里看到一条来路不明的导出，会以为插件在乱写包
-	 * （用户报过"我没看到改动的包"，当时就是没法从记录里认出哪一条是它）。
+	 * （用户报过"我没看到改动的包"，当时就是没法从记录里识别出哪一条是它）。
 	 */
 	logNote?: string;
 	/**
@@ -243,7 +243,7 @@ export interface SupersededReport {
  *
  * 0.14 起只有两种来路（"自动接线头"那套随链条模型一起去掉了，
  * 见 `bin/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
- * - `self`：**本机当前使用的这一份完整备份**（`state.bundle.fullHash`）—— 默认，也是绝大多数情况；
+ * - `self`：**本机当前使用的这一份完整备份**（`state.bundle.fullHash`）—— 默识别，也是绝大多数情况；
  * - `override`：调用方合成的那一点（"应用前先把本机改动存成包"那一趟）。
  * 用户在下拉里明确指定起点时，`anchor` 里那份就是指定的那一份（`picked` 记 `explicit`）。
  */
@@ -258,7 +258,7 @@ export interface ExportAnchor {
 	/** 起点：从第几代开始 */
 	generation: number;
 	/**
-	 * 起点那份完整备份的**基准校验值** —— 选起点要认的就是它：
+	 * 起点那份完整备份的**基准校验值** —— 选起点依据的就是它：
 	 * 对方「更新记录」顶部写着「基准：第 N 版 · 校验值 xxxx」，照那个选。
 	 * （版本号说不出"我们是从哪一份完整备份分出来的"，只看代可能选到另一份东西 —— 用户实测实际出现过。）
 	 */
@@ -417,7 +417,7 @@ interface BundleWork {
 	start: ExportStartInfo | null;
 	/**
 	 * 这次更新包**到哪个状态为止**：
-	 * - `null` ＝ 最新（当前仓库，含刚改的东西）—— 默认；
+	 * - `null` ＝ 最新（当前仓库，含刚改的东西）—— 默识别；
 	 * - 有值 ＝ 另一份完整备份：导的是"从起点到那一份"的差量，内容取自那份包的负载。
 	 */
 	target: BundleAnchor | null;
@@ -447,7 +447,7 @@ interface BundleWork {
 /**
  * 这次更新包**从哪个状态**开始（**只读**）。
  *
- * 默认（没指定）＝ **本机当前使用的这一份完整备份**（`state.bundle.fullHash`）：磁盘上还找得到它
+ * 默判断（没指定）＝ **本机当前使用的这一份完整备份**（`state.bundle.fullHash`）：磁盘上还找得到它
  * 就把那份读回来 —— 报告里"起点 · 状态 xxxx"写的是**它**的编号，状态里那份只是"我记得的内容"。
  * 指定了校验值时去**磁盘上**把那份完整备份找回来（完整备份是还原点，一直躺在 `full/` 里）；
  * 找不到就报错 —— 换成"最新那份"会让包头部记错基准，接收方按它比对只会得出错误结论。
@@ -560,13 +560,13 @@ async function resolveTarget(options: ExportOptions, state: PluginState): Promis
 }
 
 /**
- * 从"旧路径没了 / 新路径出现"里认出**移动/改名**。
+ * 从"旧路径没了 / 新路径出现"里识别出**移动/改名**。
  *
  * 条件是硬的：旧路径的内容记录（大小 + 修改时间）与新路径**完全一致**，而且这一对候选**唯一**；
  * 识别不出来（同名同大小、时间也一样那种重复文件）就老老实实按"删旧 + 装新的"走 —— 宁可包大，
  * 不乱配对。目录移动另外要求：整棵子树都是这样一一对应移动的（没有留下、没有多出、目标事先不存在）。
  *
- * 只用**记录**（大小/mtime），不读旧内容：`fs.rename` 会保留 mtime，正常的"移文件"都能认出来；
+ * 只用**记录**（大小/mtime），不读旧内容：`fs.rename` 会保留 mtime，正常的"移文件"都能识别出来；
  * 复制+删除导致 mtime 变了就识别不出 —— 那种情况装内容也不会错。
  */
 function detectMovesByRecords(
@@ -635,14 +635,14 @@ function detectMovesByRecords(
 	for (const old of oldCandidates) {
 		pairOld(old, newRecords.filter(item => path.basename(item.path) === path.basename(old.path)));
 	}
-	// 剩下的按记录（大小 + 2 秒容差）唯一配对：改名会改 basename，靠这个认
+	// 剩下的按记录（大小 + 2 秒容差）唯一配对：改名会改 basename，靠这个匹配
 	for (const old of oldCandidates) pairOld(old, newRecords);
 	if (pairs.length === 0) return empty;
 
 	/**
 	 * 目录候选：拿"大小 + mtime 相同"的旧/新路径找**公共后缀**。
 	 * `旧/sub/x` → `新/深/sub/x` 的公共后缀是 `sub/x`，前缀映射就是 `旧 → 新/深`。
-	 * 这样即使目录里有多个大小/时间完全一样的文件（无法一一配对），也能认出整目录移动；
+	 * 这样即使目录里有多个大小/时间完全一样的文件（无法一一配对），也能识别出整目录移动；
 	 * 真正的校验在下面按**相对路径**重做一遍，不靠这次配对。
 	 */
 	const candidates = new Map<string, { from: string; to: string }>();
@@ -720,7 +720,7 @@ function detectMovesByRecords(
 }
 
 /**
- * 先按**路径**认整目录改名（内容改没改都行），剩下的再按记录认文件移动。
+ * 先按**路径**匹配整目录改名（内容改没改都行），剩下的再按记录匹配文件移动。
  *
  * 不能只按记录的原因：文件夹改名时如果里面有个文件同时被编辑，它的记录就变了，
  * 按记录配不上；而它显然也是"跟着文件夹移动过去"的。按相对路径（basename + 后缀）
@@ -865,7 +865,7 @@ async function prepareBundle(options: ExportOptions, mode: BundleMode): Promise<
 	 *
 	 * 用"我上次导出的内容"当 base 的后果（已经遇到）：对方正常的旧版本被判成"它也改过"，
 	 * 满屏冲突副本。至于它仍使用**我发过的某一版**上（应用过一份更新包，这是新模型下的常态），
-	 * 由条目的 `history` 负责认出来 —— 见 `apply.ts` 的 `matchesHistory`，不靠 base。
+	 * 由条目的 `history` 负责识别出来 —— 见 `apply.ts` 的 `matchesHistory`，不靠 base。
 	 */
 	const anchorFiles = anchor?.files ?? null;
 
@@ -1063,7 +1063,7 @@ export interface BundleExportPreview {
 	deleted: string[];
 	/** 更新包基于的那份完整备份是第几代；null ＝ 还没立过基准 */
 	anchorGeneration: number | null;
-	/** 那份完整备份的**基准校验值** —— 选起点认的就是它（跟对方「更新记录」里那个一致） */
+	/** 那份完整备份的**基准校验值** —— 选起点依据的就是它（跟对方「更新记录」里那个一致） */
 	anchorFingerprint: string | null;
 	/** 那份完整备份的文件名（界面上一致号） */
 	anchorName: string | null;
@@ -1383,7 +1383,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 		lastYieldAt = await yieldIfDue(lastYieldAt);
 
 		// base：**仍使用起点那份完整备份的接收方**手里就是这一版（新模型下只有这一种）。
-		// 至于它仍使用我发过的某一版 —— 由 `history` 认（见 apply.ts 的 matchesHistory）。
+		// 至于它仍使用我发过的某一版 —— 由 `history` 判断（见 apply.ts 的 matchesHistory）。
 		const base = anchor?.files[file];
 		const baseHash = base ? cachedHash(state, file, base) : null;
 		// 中间版本：更早的那些（跳过包的人停在其中一个）
@@ -1426,7 +1426,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 		//
 		// 带的是 `previous`（我上次导出 / 应用时的内容），**不是 `base`**：
 		// 起点那一版人人都知道（它就在那份完整备份里），记它没有意义；
-		// 要认的是"对方手里这一版是我发出去的中间某一版"——新模型下这是常态
+		// 要依据的是"对方手里这一版是我发出去的中间某一版"——新模型下这是常态
 		// （他应用过我从同一份完整备份导出的上一份更新包），见 `apply.ts` 的 `matchesHistory`。
 		const sent = previous[file];
 		if (mode === 'changes' && sent && !carried.some(item => sameRecord(item, sent, DEFAULT_MTIME_TOLERANCE_MS))) {
@@ -1515,7 +1515,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 	 * **时间戳去掉了**（用户提的："状态后面那一长串数字没用"）：文件名里本来就只有"什么时候导的"
 	 * 这一项信息，而列表里每一行都有修改时间、更新记录里也写着；15 位数字反而把名字撑长。
 	 * **同秒连导两个靠末尾那 6 位包 ID**（随机，不会撞）—— 这个名字只是给人看的，
-	 * 认包一律读头部，改它不影响任何判断逻辑。
+	 * 识别同步包一律读头部，改它不影响任何判断逻辑。
 	 */
 	const generationLabel = mode === 'full'
 		? `${targetGeneration}代`
@@ -1553,7 +1553,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 			// 这个包**送到**哪个状态（＝接收方应用完该有的内容）。
 			// 差分更新包：终点那份完整备份的校验值（`targetFullBundle` 告诉接收方"变成的是一份真基准"）；
 			// 普通更新包：目标版本的清单校验值（`landedPoint`——它不是基准，只是一个状态）。
-			// 接收方拿它做两件事：认出"这包要送到的地方正好就是本机当前的这个版本"（无需变更），
+			// 接收方拿它做两件事：识别出"这包要送到的地方正好就是本机当前的这个版本"（无需变更），
 			// 以及"算一遍目标版本"那条放行判据（见 `apply.ts` 的 `checkAncestor`）。
 			...(checkpoint
 				? (target?.hash ? { targetBaselineHash: target.hash, targetFullBundle: true } : {})
@@ -1612,7 +1612,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 			// 界面上要能说清"我用哪一份完整备份上"；更新包不是完整备份，不能拿它顶名字
 			fullFile: mode === 'full' ? path.basename(file) : (keepBase?.fullFile ?? null),
 			history: mode === 'full' ? {} : nextHistory,
-			// 目录基准：接收方靠它认出"这个空目录是对方删了"（基准里有、包里没有）还是"我独有的"（一律保留）
+			// 目录基准：接收方靠它识别出"这个空目录是对方删了"（基准里有、包里没有）还是"我独有的"（一律保留）
 			dirs: [...inventory.dirs],
 			/**
 			 * 累积删除清单（0.17，见 `prepareBundle` 里那段）：**换基准就清空**
@@ -1960,7 +1960,7 @@ async function removeSupersededChanges(
 		: (header.targetFullBundle === true
 			? (header.targetBaselineHash ?? baselineOfBundle(header))
 			: baselineOfBundle(header));
-	/** 送到哪个状态（旧版更新包没记 → null，那就只按"起点 ＋ 版本"认同一份） */
+	/** 送到哪个状态（旧版更新包没记 → null，那就只按"起点 ＋ 版本"判断为同一份） */
 	const myTarget = header.mode === 'full' ? null : (header.targetBaselineHash ?? null);
 	const removed: string[] = [];
 	/** 起点已经没人站、因此退休到回收使用的包（与"被新包取代而删掉"分开报，理由不一样） */
@@ -2058,7 +2058,7 @@ async function removeSupersededChanges(
 		/**
 		 * 版本这一道闸：**不许删"比我更新的"包**（那个包可能是更新内容的唯一副本，宁可留着）。
 		 *
-		 * 跟谁比？**新包写入之后本机所在的版本**（`generation`），不是它头部那个 `targetGeneration`：
+		 * 比较对象是**新包写入之后本机所在的版本**（`generation`），不是它头部那个 `targetGeneration`：
 		 * 完整备份在"内容没动过"时不推进版本（留还原点就是这种），
 		 * 那时头部记的还是当前这一代，拿它比会把**同一个版本**的旧更新包判成"不比这次小"而永远清不掉 ——
 		 * 用户就会看到"我立了新基准，旧更新包还躺着"（报过）。

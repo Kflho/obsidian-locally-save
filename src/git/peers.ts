@@ -32,7 +32,7 @@ export interface PeerState {
 	copyId: string;
 	/** 仓库名（两台机器都可能叫 obsidian，光靠它分不清） */
 	vault: string;
-	/** 主机名（0.15.3 起；旧状态文件没有就是空串）—— 多台机器时用来认出"是哪台" */
+	/** 主机名（0.15.3 起；旧状态文件没有就是空串）—— 多台机器时用来识别出"是哪台" */
 	host: string;
 	lineage: string;
 	/** 这台机器现在的内容校验值（`sync/state-id.ts`）；还没算过就是 null */
@@ -155,7 +155,7 @@ export async function writePeer(
 /**
  * 读远程仓库上所有**别人**的状态（自己的跳过；读不出的也跳过 —— 可能是旧版本写的一半文件）。
  *
- * 只看 `*.json`，按文件名的 copyId 认人；不信任文件内容里的 copyId 之外的东西，
+ * 只看 `*.json`，按文件名的 copyId 匹配来源；不信任文件内容里的 copyId 之外的东西，
  * 一律过一遍形状检查。
  */
 export function readPeers(baseDir: string, selfCopyId: string): PeerState[] {
@@ -259,7 +259,7 @@ export const PEER_REFRESH_MS = 30_000;
  *
  * 触发："**待上报**"或"**不同步**"都拉一次 —— 对面应用完只改了
  * `.lsave-peers/<它的 copyId>.json`（没有产生新包），不主动拉就永远停在旧状态，
- * 用户只能再点一次同步。拉下来可能拿到它的新状态（一致），也可能确认内容真不同；
+ * 用户只能再点一次同步。拉下来可能拿到它的新状态（一致），也可能确按内容识别真不同；
  * `unknown`（对方还没算过状态）不在这里反复联网。
  */
 export function needsPeerRefresh(

@@ -71,7 +71,7 @@ export const GIT_PULL_OPTIONS: Record<string, string> = {
  * **同步方向**（0.8.0 之前也有这一项，那会儿管的是"本地副本"；现在管 git 远程仓库）。
  *
  * 三种取值表示"这台机器负责的同步方向"（0.15 起是硬边界）：
- * - `both`：收发都做 —— 收到先弹窗确认，应用后把本机改动导出回传；
+ * - `both`：收发都做 —— 收到先弹窗确识别，应用后把本机改动导出回传；
  * - `upload`：只推 —— 只发不收，不应用对方的包；
  * - `download`：只拉 —— 只收不发，收到直接应用（本机改动进回收目录），**也不导出任何包**。
  */
@@ -284,7 +284,7 @@ export function coerceLogLevel(value: unknown): LogLevel {
 	return coerceChoice(value, LOG_LEVELS, DEFAULT_SETTINGS.logLevel);
 }
 
-/** 方向：只处理那三个值，其余回落默认（`both`） */
+/** 方向：只处理那三个值，其余回落默判断（`both`） */
 export function coerceDirection(value: unknown): SyncDirection {
 	return coerceChoice(value, ['both', 'upload', 'download'] as const, DEFAULT_SETTINGS.syncDirection);
 }
@@ -395,7 +395,7 @@ export function settingsFrom(data: unknown): PluginSettings {
 		syncDirection: coerceDirection(raw.syncDirection),
 		gitPath: coerceText(raw.gitPath, DEFAULT_SETTINGS.gitPath),
 
-		// ribbonIcon 是 0.1.0 里的旧名字（那时只有一个图标）：老 data.json 也认
+		// ribbonIcon 是 0.1.0 里的旧名字（那时只有一个图标）：老 data.json 也支持
 		ribbonSyncIcon: coerceBoolean(raw.ribbonSyncIcon ?? raw.ribbonIcon, DEFAULT_SETTINGS.ribbonSyncIcon),
 		ribbonExportIcon: coerceBoolean(raw.ribbonExportIcon, DEFAULT_SETTINGS.ribbonExportIcon),
 		ribbonApplyIcon: coerceBoolean(raw.ribbonApplyIcon, DEFAULT_SETTINGS.ribbonApplyIcon),

@@ -16,7 +16,7 @@ import { byDepthDesc, dirnameRel } from '../utils/paths';
  * 一边没了、另一边没动 → 那就是删除，按「是否传播删除」处理。
  * 没有基准（第一次见到这个文件）时，谁有算谁新增。
  *
- * **移动**（改名 / 移目录）单独认：它本质是"删一个 + 加一个"，但如果真按两步处理，
+ * **移动**（改名 / 移目录）单独处理：它本质是"删一个 + 加一个"，但如果真按两步处理，
  * 关了删除传播时旧文件会被从另一边拉回来，两边各保留一份变成重复文件。
  * 所以这里先按「大小 + 修改时间完全一致」把「新增」与「对侧删除」配对，
  * 配对成功就改成"在对侧直接改名"—— 数据不丢，也不用重传一遍。
@@ -29,7 +29,7 @@ export function sameRecord(a: FileRecord, b: FileRecord, toleranceMs: number): b
 
 export const DEFAULT_MTIME_TOLERANCE_MS = 2000;
 
-/** 认移动时用的精确键：改名会原样保留大小与修改时间，所以这里不设容差 */
+/** 匹配移动时用的精确键：改名会原样保留大小与修改时间，所以这里不设容差 */
 function exactKey(record: FileRecord): string {
 	return `${record.size}:${Math.round(record.mtime)}`;
 }
@@ -132,7 +132,7 @@ export function planSync(
 	const actions: SyncAction[] = [];
 	let unchanged = 0;
 
-	// 先认移动：认出来的路径下面的主循环要跳过
+	// 先匹配移动：识别出来的路径下面的主循环要跳过
 	const moves = detectMoves(local, remote, state);
 	const moveTargets = new Map(moves.map(pair => [pair.to, pair]));
 	const moveSources = new Set(moves.map(pair => pair.from));

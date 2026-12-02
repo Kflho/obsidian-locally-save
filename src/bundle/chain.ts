@@ -25,7 +25,7 @@ import { toNative } from '../utils/paths';
  * 手上有第 39 版的点、文件夹里是一条 39→46 的链，得手动重新导出一份完整备份才跟得上。
  *
  * 三条判据：
- * 1. **认链**：本机这一点往后，每一步都找"起点校验值 ＝ 当前目标版本"的那个包（同一分支）；
+ * 1. **核对链**：本机这一点往后，每一步都找"起点校验值 ＝ 当前目标版本"的那个包（同一分支）；
  * 2. **能不能接**：本机这一点必须**在链上**（是某个包的目标版本，或是一份完整备份）。
  *    无法应用**如实说缺哪一份**，绝不猜着合；
  * 3. **接到哪儿**：从本机这一点往后一路走到底（链末）。
@@ -89,7 +89,7 @@ function baselineOf(bundle: ManagedBundle): string | null {
 /**
  * 把文件夹里的包串成链，并算出"本机能不能接、接到哪儿"。
  *
- * `only`（可选）＝ 只看包含这个文件的链 —— 界面上是"选中某个包之后，认出它所在的整条链"。
+ * `only`（可选）＝ 只看包含这个文件的链 —— 界面上是"选中某个包之后，识别出它所在的整条链"。
  */
 export async function planChain(
 	options: ApplyOptions,
@@ -104,7 +104,7 @@ export async function planChain(
 	const sameLineage = bundles.filter(item => item.header?.lineage === state.lineage);
 	const nodes = sameLineage.map(node);
 
-	/** 校验值 → 节点（同校验值只留最新那一份）：完整备份用它自己的校验值认，更新包用它变成的那一点认 */
+	/** 校验值 → 节点（同校验值只留最新那一份）：完整备份用它自己的校验值识别，更新包用它变成的那一点判断 */
 	const byHash = new Map<string, ChainNode>();
 	/** 校验值 → **完整备份**：链末正好位于一份完整备份上时，那一点可以当成一份新基准来用 */
 	const fullByHash = new Map<string, ChainNode>();

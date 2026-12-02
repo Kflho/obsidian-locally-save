@@ -662,7 +662,7 @@ export class ApplyBundleModal extends Modal {
 		this.dropHost = null;
 	}
 
-	/** 拖进来的文件：能认出路径就当作"用户填了这个路径" */
+	/** 拖进来的文件：能识别出路径就当作"用户填了这个路径" */
 	private handleDrop(event: DragEvent): void {
 		const files = event.dataTransfer?.files;
 		const { path, error } = pickBundleFromDrop(files as unknown as ArrayLike<{ name: string; path?: string }>);

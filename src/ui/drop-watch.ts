@@ -10,7 +10,7 @@ import { pickBundleFromDrop } from './drop';
  *
  * 1. **`dragover` 必须 preventDefault**，否则浏览器根本不会派发 `drop` —— 拖放最常见的问题。
  *    代价是整个窗口都变成"可放置"（光标会变），但只是视觉上的，没有副作用。
- * 2. **只拦 `.lsave`**：在**捕获阶段**接 `drop`，认出是自己的包才 `stopPropagation` +
+ * 2. **只拦 `.lsave`**：在**捕获阶段**接 `drop`，识别出是自己的包才 `stopPropagation` +
  *    `preventDefault`，别的文件一概放行 —— 不然往笔记里拖图片就废了。
  *    捕获阶段还有个好处：能拿到真实的 `File` 对象（`dragover` 阶段只给 MIME 类型）。
  */

@@ -112,7 +112,7 @@ export interface RebaselineDiffPlan {
 	problem: string | null;
 }
 
-/** 差分更新包已经有的那几份（认「起点代 + 终点代 + 终点内容校验值」，与 `findExistingCheckpoint` 同口径） */
+/** 差分更新包已经有的那几份（依据「起点代 + 终点代 + 终点内容校验值」，与 `findExistingCheckpoint` 同口径） */
 interface CheckpointRef {
 	name: string;
 	base: number | null;
