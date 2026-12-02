@@ -150,9 +150,9 @@ export interface BundleGroup {
  *
  * 用户提的："包管理直接分栏区分自己产生的包和拉下来的包" —— 两类包长得很像
  * （文件名里都有版本/内容校验值），混在一起时很容易把对方发来的当成自己导的，
- * 或者反过来。来源就看头部 `source.copyId`：跟本机一样＝我导出的，不一样＝收下来的。
+ * 或者反过来。来源就看头部 `source.copyId`：跟本机一样＝我导出的，不一样＝接收来的。
  *
- * 顺序：我导出的 → 收下来的 → 来源不明；每块里更新包在前（天天要传的那一份），
+ * 顺序：我导出的 → 接收来的 → 来源不明；每块里更新包在前（天天要传的那一份），
  * 完整备份在后（平时只是还原点），读不出头部的不跟正经包混在一起。
  *
  * 不知道本机 copyId 时（状态文件还没建）退回"只按类型分"。
@@ -181,8 +181,8 @@ export function groupBundles(items: ManagedBundle[], mine?: string | null): Bund
 	return [
 		{ title: '我导出的 · 更新包', items: pick(mineItems, 'changes') },
 		{ title: '我导出的 · 完整备份', items: pick(mineItems, 'full') },
-		{ title: '收下来的 · 更新包', items: pick(otherItems, 'changes') },
-		{ title: '收下来的 · 完整备份', items: pick(otherItems, 'full') },
+		{ title: '接收来的 · 更新包', items: pick(otherItems, 'changes') },
+		{ title: '接收来的 · 完整备份', items: pick(otherItems, 'full') },
 		{ title: '来源不明 / 读不出包信息', items: sortTime(unknown) },
 	];
 }
@@ -249,7 +249,7 @@ export async function readBundleTrash(baseDir: string): Promise<TrashContents> {
 /** 清空回收站：**真删**，删完无法恢复（界面上必须先确认） */
 export async function emptyBundleTrash(baseDir: string): Promise<void> {
 	for (const root of trashRoots(baseDir)) await removeDirRecursive(root);
-	// 老位置的回收停在 `<base>/.lsave/` 底下，清完会剩一个空壳 —— 同时收掉，
+	// 老位置的回收停在 `<base>/.lsave/` 底下，清完会剩一个空壳 —— 同时去掉，
 	// 别在 bundles 里面留个空 `.lsave`（那正是这次要修掉的乱）。走 rmdir：
 	// 里面但凡还有别的东西就删不动，不会误伤。
 	const legacy = legacyTrashRoot(baseDir);
