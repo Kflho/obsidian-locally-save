@@ -251,7 +251,7 @@ async function runExport(
 		/**
 		 * **自动触发（quiet）只在"真需要你动手"时弹**（0.16.14）：
 		 * 完整备份不提交到 Git，得自己复制给对方 —— 这一句必须说；更新包写完会自己推上去，
-		 * 属例行结果，只写状态栏与日志（用户报的"右上角不断显示信息"：
+		 * 属例行结果，只写状态栏与日志（用户报告的"右上角不断显示信息"：
 		 * 每 5 分钟一条"定时同步：已导出更新包"，没人需要看）。
 		 */
 		if (!options.silent && (!quiet || result.fullWritten)) {
@@ -413,7 +413,7 @@ export async function syncNow(plugin: LocallySavePlugin, label = '立即同步')
 		}
 
 		// 拉下来的包交给接收那种方式。**手动点了同步**：上次被拦截的包也再试一次，
-		// 不然它会在 `state.incoming` 里躺到永远，两边代数一直差着（用户报的 108 / 109）
+		// 不然它会在 `state.incoming` 里躺到永远，两边代数一直差着（用户报告的 108 / 109）
 		plugin.statusBar.showActivity(`${label}：应用…`);
 		const acted = await checkIncomingBundles(plugin, { manual: true });
 		/**

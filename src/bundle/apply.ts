@@ -205,7 +205,7 @@ export interface ApplyReport {
 	 *
 	 * 头部那个 `parentBundleId` 是"**导出方上一次导出的是哪一份**"，不是"接收方上一次应用的是哪一份"。
 	 * 基准模型里根本没有链条：两台机器都在同一份完整备份上往外长，对方的上一份导出
-	 * 跟我上一份应用不一致是常态。拿它比只会误报 —— 用户报的现场：回退到第 112 版完整备份
+	 * 跟我上一份应用不一致是常态。拿它比只会误报 —— 用户报告的现场：回退到第 112 版完整备份
 	 * （内容严格等于 112），再应用一份「112 → 最新」的更新包，却被提示「中间可能还有一份没到」。
 	 * 真正该拦的（基准不是同一份）由 `checkAncestor` 拦并指路；"本地仍使用我发过的中间版本"
 	 * 由条目的 `history` 认（`historyMatches`）。字段留着只为老代码/老包兼容，界面不再据此提示。
@@ -412,7 +412,7 @@ export interface ApplyPlan {
 	 *
 	 * 执行阶段仍需要它的原因：这类移动**没有动作**（不需要再搬），可状态里的记录仍在使用旧路径。
 	 * 不把记录跟着移动过去，下一份累积包还会按旧路径算"点上该有什么"，于是刚移动过去的东西
-	 * 又被当成"本地多出来的"移到回收目录（用户报的「application 里只剩 1111」就是这个）。
+	 * 又被当成"本地多出来的"移到回收目录（用户报告的「application 里只剩 1111」就是这个）。
 	 */
 	relocated: { from: string; to: string }[];
 	/**
@@ -492,7 +492,7 @@ export function isDestructivePlan(plan: ApplyPlan): boolean {
  * - **不是对齐到对面**：目标就是对方那一点，本机误改会从基准恢复（`restore`），
  *   不是要回传的那一半；
  * - **不是「仅拉」**：只收不发的机器一个包都不写。完整备份走完全镜像、`alignToPeer`
- *   本来就是 false —— 光靠它拦不住，用户报的现场是"回退到第 112 版完整备份，
+ *   本来就是 false —— 光靠它拦不住，用户报告的现场是"回退到第 112 版完整备份，
  *   只同步了一下，却冒出一个包被 git 推了上去"。
  */
 export function shouldParkLocalChanges(plan: ApplyPlan, receiveOnly: boolean): boolean {
@@ -910,7 +910,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 
 	const state = await loadState(options.stateFile);
 	/**
-	 * **不许拿更新包往回走**（0.16.10，用户报的现场：一个更旧的更新包把某篇笔记的内容退回了旧版，
+	 * **不许拿更新包往回走**（0.16.10，用户报告的现场：一个更旧的更新包把某篇笔记的内容退回了旧版，
 	 * 而且当时看着"成功"—— 因为他本来就在同一份基准上，`checkAncestor` 放行了）。
 	 *
 	 * 更新包是"从某份完整备份算到**某个状态**"的差量；应用它 ＝ 把内容整体换成那个状态。
@@ -1044,7 +1044,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 * "对方发过的中间版本"上（包的 `history` 里写着那一版）时，记录过旧会让它被判成
 	 * "本地改动"，于是不经过 `history` 那种方式，白留一个冲突副本。
 	 *
-	 * **不能无条件优先于本机记录**（0.16.14，用户报的"我删了又被撤回"）：
+	 * **不能无条件优先于本机记录**（0.16.14，用户报告的"我删了又被撤回"）：
 	 * 更新包是**累积**的，包里那个 `base` 取自**起点那份完整备份**，它可能比"我上次交换到的
 	 * 那一版"更旧（上一份累积包早就把那个文件带到我这儿了）。拿它当祖先，本机删掉的文件
 	 * 会被判成"两边都改过"→ 走"保导出里那一版"的分支写回来，删除立即被撤回；
@@ -1182,7 +1182,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 * 不能以"我上次记下的内容"（`contentBefore`）或"本机当前使用的那份完整备份"为准：
 	 * - `contentBefore` 会过时 / 被写坏：本机手工把文件夹改过名、或者旧版本改名失败
 	 *   却把记录划掉了，它就少掉一批文件；按它判断，这些文件会被当成"本地多出来的"删掉
-	 *   （用户报的「application 里只剩 1111」）；
+	 *   （用户报告的「application 里只剩 1111」）；
 	 * - 完整备份更旧（更新包不推进基准），拿它判会把累积包带来的东西整片当成"本机独有"。
 	 *
 	 * 算法与 `checkAncestor` 的"算一遍目标版本"、`startPointOf` 的倒推是同一份：
@@ -1300,7 +1300,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 		}
 		// 严格镜像那一批**推迟到移动算完之后**再删：判据是"**目标版本里**有没有它"，
 		// 而移动会把路径换掉 —— 先删就会把刚移动过去 / 早就手工搬好的东西当成
-		// "本地多出来的"移到回收目录（用户报的「application 里只剩 1111」，见下面那段）。
+		// "本地多出来的"移到回收目录（用户报告的「application 里只剩 1111」，见下面那段）。
 	}
 
 	/**
@@ -1465,7 +1465,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 * 界面改成"应用永远走严格档"之后就就永远走不到这里 —— 于是退回下面那条按**旧基准**算的分支：
 	 * 完整备份要删掉的"我这点上有、它那份里没有"的文件（本地没动过、跟旧基准一模一样）
 	 * 一个都不算，`pendingChanges` 可能是 0 → **不触发"先把我的改动存成包"** →
-	 * 一条 `cp` 就把它们镜像走了（只进回收目录，没有包）。用户报的"没看到改动的包"就是这个。
+	 * 一条 `cp` 就把它们镜像走了（只进回收目录，没有包）。用户报告的"没看到改动的包"就是这个。
 	 *
 	 * 前提是**本机有基准**：没有基准时这台机器导不出更新包，只提示一句（界面那边负责说）。
 	 */
@@ -1497,7 +1497,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 *
 	 * **「仅拉」的完整备份也一样**（它走完全镜像，`alignToPeer` 是 false）：那个方向
 	 * 本来就不写包，报告里再写"你这边还有 N 个改动没发出去"只会让人以为漏发了，
-	 * `state.pendingReturn` 也会记一笔永远发不出去的账（用户报的：回退某份完整备份之后
+	 * `state.pendingReturn` 也会记一笔永远发不出去的账（用户报告的：回退某份完整备份之后
 	 * 只同步了一下，却冒出一个要上传的包）。
 	 */
 	if (alignToPeer || options.receiveOnly === true) {
@@ -1572,7 +1572,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 * 不能只看扫描快照：累积更新包里，链式移动是**两条**操作（旧 → 中间、中间 → 新）。
 	 * 接收方可能仍在使用**基准**上（手里只有"旧"）—— 第一条把它移到"中间"之后，第二条的源
 	 * 在扫描快照里根本不存在，会被判成"两个路径都不在"而整包拒绝。
-	 * 用户报的现场：对面仍使用 100 代基准，打不开「…/electronic/… 改名成 …/theory/electronic/…」那个包。
+	 * 用户报告的现场：对面仍使用 100 代基准，打不开「…/electronic/… 改名成 …/theory/electronic/…」那个包。
 	 * 影子清单让"前面那条移动移动过去的东西"能被后面的移动看见（执行阶段本来就按顺序做）。
 	 */
 	const plannedFiles = new Map(local.files);
@@ -1688,7 +1688,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			}
 			/**
 			 * **源和目标同时在，不一定是冲突**：累积更新包里同一条移动会一直带着，
-			 * 接收方上一份包里已经搬过、旧路径后来又新建了（用户报的
+			 * 接收方上一份包里已经搬过、旧路径后来又新建了（用户报告的
 			 * 「改名之后又在旧名字下写了一篇新笔记」）。上面的"源不是记录里那一份"
 			 * 已经跳过了新建的源；走到这里说明源就是要搬的那一份，目标真占着 →
 			 * 严格档以包为准：把目标那份移到回收目录的「冲突」再搬；合并档拒绝。
@@ -2952,7 +2952,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 	 * **只在新路径真的有了那一条时才划掉旧记录**：改名可能失败（目标被占 / 文件被锁 /
 	 * 跨盘目录 rename 报错）。失败时源还老老实实躺在旧路径上，把记录划掉等于告诉下一轮
 	 * "这个文件我这边没有"—— 下一份累积包就会按"点上没有它"把它移到回收目录
-	 * （用户报的「改名失败之后，再同步一次 application 里只剩 1111」就是这样产生的）。
+	 * （用户报告的「改名失败之后，再同步一次 application 里只剩 1111」就是这样产生的）。
 	 */
 	for (const action of plan.actions) {
 		if (action.kind !== 'rename') continue;
@@ -3057,7 +3057,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 	// 实际出现过：更新包只带"变过的文件"，`dirsInBundle` 里只有这些文件的上级目录；
 	// 一台有多层目录的机器应用完更新包后，`state.bundle.dirs` 只剩那一小撮目录 ——
 	// 下一次 `hasChanges` 一看"仓库里 200 个目录、记录里 3 个"，判定有变化，
-	// 于是把刚应用完的同一份更新包又导了一遍（用户报的"100→101 导了两次"）。
+	// 于是把刚应用完的同一份更新包又导了一遍（用户报告的"100→101 导了两次"）。
 	const keepDirs = new Set<string>();
 	for (const dir of plan.deliveredDirs) {
 		if (await dirExists(toNative(options.vaultRoot, dir))) keepDirs.add(dir);
@@ -3087,7 +3087,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 	 * 不是"此刻内容编号与包一致"：仍使用一个点的机器**允许有本地改动**（检查点走合并档、
 	 * 或只拉那台还没恢复完，都可能有），那些改动在"点之上"，不算没写成。
 	 * 但文件没写成 / 文件夹删不掉时，本次只是"改了大部分"；这时把点换过去就是谎报基准 ——
-	 * 用户报的现场：应用 100 代完整备份之后列表标着「← 本机现在的基准」、版本却还是 108、
+	 * 用户报告的现场：应用 100 代完整备份之后列表标着「← 本机现在的基准」、版本却还是 108、
 	 * 内容校验值也不一致，之后导出的包全无法应用。旧包没记内容校验值时没法对账，照老规矩认。
 	 */
 	const wantsBaseline = isFull || plan.info.header.targetFullBundle === true;
@@ -3106,7 +3106,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 		: { fullFiles: null, fullGeneration: null, fullHash: null, fullFile: null };
 	const adopt = wantsBaseline ? null : plan.adoptBaseline;
 	/**
-	 * **幽灵删除也要累积**（0.17，用户报的"`live/implement` 删了又回来"）。
+	 * **幽灵删除也要累积**（0.17，用户报告的"`live/implement` 删了又回来"）。
 	 *
 	 * 更新包点名的删除里，有些路径**不在基准清单里**（base 之后才出现的）：它们的删除同样得
 	 * "一直带着"，我下次导出还要点名 —— 否则别的机器直接从我的新包开始应用（自动接收按源头
@@ -3148,7 +3148,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 			 * 只有**真完整备份**才能记成"本机当前使用的那份包文件"。
 			 * 差分更新包（`targetFullBundle`）的终点是一份完整备份，但手里这个文件是**更新包** ——
 			 * 记上它，后面恢复本机改动时会去找一个 mode=full 的文件、或把更新包名当基准报出去
-			 * （用户报的「得读基准完整备份「…-更新-…」」就是这样产生的）。终点那份完整备份
+			 * （用户报告的「得读基准完整备份「…-更新-…」」就是这样产生的）。终点那份完整备份
 			 * 在不在本机由 `findBaselineBundle` 按校验值扫，`fullFile` 记不清就留空。
 			 */
 			fullFile: isFull ? path.basename(options.file) : null,

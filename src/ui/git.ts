@@ -111,7 +111,7 @@ export async function syncGitNow(
 	 * **只有用户点的同步才演过程**：开头一句「正在同步…」，结束后回到结果。
 	 *
 	 * 原来按五个步骤刷「同步 2/5 · 连接远程…」；导出 / 应用之后一并推送的那一下
-	 * 也采用这种方式，右下角就一直在跳状态（用户报的"连跳很多状态"）。
+	 * 也采用这种方式，右下角就一直在跳状态（用户报告的"连跳很多状态"）。
 	 * 现在：quiet（发起方自己有文案）与后台对表都不写，结果就一条 ——
 	 * 完成后的动作 + 对方的内容状态（`refreshStatusBar` 那一句）。
 	 */
@@ -151,7 +151,7 @@ export async function syncGitNow(
 			 * 真正要用户知道的是"它被应用了没有、动了什么" —— 那由接收那种方式说
 			 * （`reportIncomingSweep`：只有删 / 覆盖 / 保底回退才弹）。两句一起弹，
 			 * 用户看到的就是"同步成功 + 收到 1 个包 + 已应用 3 个文件"三连，
-			 * 每 5 分钟一轮（用户报的"右上角不断显示信息"）。
+			 * 每 5 分钟一轮（用户报告的"右上角不断显示信息"）。
 			 *
 			 * **仅推例外**：那个方向根本不看接收文件夹（`wantsIncoming` 为 false），
 			 * 这些包没有人会替你应用 —— 得说一句，不然它们会一直躺在远程仓库上。
@@ -263,7 +263,7 @@ export async function maybeGitSync(plugin: LocallySavePlugin): Promise<boolean> 
 		)
 		: false;
 	if (!due && !pendingPush && !peer.written && !refreshDue && !(await shelfIsDirty(shelf))) return false;
-	// 自动节拍：安静 + **不演状态栏**（用户报的"右下角一直显示同步远程"）
+	// 自动节拍：安静 + **不演状态栏**（用户报告的"右下角一直显示同步远程"）
 	return syncGitNow(plugin, { quiet: true, background: true });
 }
 
@@ -675,7 +675,7 @@ export async function refreshBundlesAction(plugin: LocallySavePlugin): Promise<v
 		return;
 	}
 	/**
-	 * **防呆：刷新会把"还没推上去的东西"一起丢掉**（0.18.2，用户报的现场：
+	 * **防呆：刷新会把"还没推上去的东西"一起丢掉**（0.18.2，用户报告的现场：
 	 * 删掉一份包之后立刻点「刷新包」，那份包又被 `reset --hard origin` 拉回来了）。
 	 *
 	 * 删除在本地是一笔**还没提交/推送的改动**，刷新是"整段对齐远程"——两者一撞，

@@ -951,7 +951,7 @@ async function prepareBundle(options: ExportOptions, mode: BundleMode): Promise<
 	}
 
 	/**
-	 * **幽灵删除必须是累积的**（0.17，用户报的"`live/implement` 删了又回来"）。
+	 * **幽灵删除必须是累积的**（0.17，用户报告的"`live/implement` 删了又回来"）。
 	 *
 	 * 会有幽灵的原因：base 之后新增的路径不在起点清单里，删掉它只是"回到基准状态"，
 	 * 按"起点清单 − 现在"永远算不出删除。旧代码靠"上一份状态（`previous`）里还有没有它"
@@ -1211,7 +1211,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 	/**
 	 * **本机当前使用的这一份完整备份只有一个版本号** —— 状态里那个号可能已经被旧版本撑大了，先照手里的包改回来。
 	 *
-	 * 会撑大（用户报的）的原因：他那边把「更新包从哪个状态开始」钉在第 39 版（对面还在 39），
+	 * 会撑大（用户报告的）的原因：他那边把「更新包从哪个状态开始」钉在第 39 版（对面还在 39），
 	 * 于是**每次自动导出都重新导出一遍同一份内容**，而更新包是无条件 `+1` 的 ——
 	 * 39→48 / 39→49 / 39→50 三份包内容校验值一模一样、版本号却一路涨，
 	 * 对面应用完永远不一致（"内容没变代数就不应该变，但实际每次导出包就多一代"）。
@@ -1709,8 +1709,8 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 }
 
 /**
- * **这一份包送到的那一个基准**（清单）＝ 接收方应用完站到的那一点，也是我自己**这次导完**
- * 站到的那一点。
+ * **这一份包送到的那一个基准**（清单）＝ 接收方应用完更新到的那一点，也是我自己**这次导完**
+ * 更新到的那一点。
  *
  * 算法必须与接收方**一模一样**：起点那份清单 ＋ 这次进包的文件（用扫描到的记录）
  * − 这次点名的删除。**不能直接拿"当前仓库的清单"顶替** —— 2 秒容差之内的修改时间漂移
@@ -1768,7 +1768,7 @@ function landedPointOf(
  * 包目录里通常只有几份（清理规则会把同一份起点的旧包去掉），所以这一步就是读几个文件的尾部，不慢。
  *
  * （"新内容发第几号"是另一件事，看 `maxGeneration` 那条高水位 —— 别混在一起：
- *   乱塞外部包的数字会让本机的号虚高，把"比我新的包不会被删除"那道闸门顶穿。）
+ *   乱塞外部包的数字会让本机的号虚高，把"比我新的包不会被删除"这条校验失效。）
  */
 async function smallestGenerationOf(outDir: string, lineage: string, pointHash: string | null): Promise<number | null> {
 	if (pointHash === null) return null;
