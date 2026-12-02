@@ -141,11 +141,11 @@ export interface StateIdRecord extends StateIdInfo {
 export interface GitSyncRecord {
 	at: number;
 	ok: boolean;
-	/** 这一趟有没有真的把包推上去 */
+	/** 本次有没有真的把包推上去 */
 	pushed: boolean;
-	/** 这一趟从远程新落下来几个包 */
+	/** 本次从远程新落下来几个包 */
 	pulled: number;
-	/** 这一趟按远程的删除撤下几个包（本机跟着删，回收站里留一份） */
+	/** 本次按远程的删除撤下几个包（本机跟着删，回收站里留一份） */
 	deleted: number;
 	/** 本地领先远程几个提交（没推上去的） */
 	ahead: number;
@@ -274,7 +274,7 @@ export interface IncomingRecord {
 	at: number;
 	/** 处理结论：already（本地已有）/ applied（自己应用了）/ needs-review（要人看）/ failed */
 	note: string;
-	/** 包文件名（界面上对得上号） */
+	/** 包文件名（界面上一致号） */
 	file?: string;
 	/** 失败原因（failed 时写，截断 500 字） */
 	error?: string;

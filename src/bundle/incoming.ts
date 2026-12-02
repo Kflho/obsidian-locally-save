@@ -575,7 +575,7 @@ export async function sweepIncoming(
 
 	/** 本机现在当前的基准：只有"起点正好是它"的包收得下 */
 	let cursor = (await loadState(stateFile)).bundle?.fullHash ?? null;
-	/** 同一个源头里，哪一份是"最新"的那一份（其余同源旧包这一趟就作废） */
+	/** 同一个源头里，哪一份是"最新"的那一份（其余同源旧包本次就作废） */
 	const sourceOf = (item: IncomingCandidate): string => item.bundle.header?.source?.copyId ?? item.bundleId;
 	const generationOf = (item: IncomingCandidate): number => item.bundle.header?.targetGeneration ?? 0;
 
@@ -640,14 +640,14 @@ export async function sweepIncoming(
 	}
 
 	/**
-	 * **起点不是本机当前使用的这一份、但目标版本算出来对得上的包**：也要能自动接。
+	 * **起点不是本机当前使用的这一份、但目标版本算出来一致的包**：也要能自动接。
 	 *
 	 * 用户报的现场：只拉那台误改了一行，对方（只推）导了一份"从旧完整备份到最新"的恢复包；
 	 * 只拉那台的起点已经被它自己导出的完整备份移走了 —— 按上面的"起点严格相等"永远挑不到它，
 	 * 只能手动应用。可这份包的内容是确定的：**我现在的清单 ＋ 条目 − 删除**正好等于它头部报的
 	 * 目标版本校验值（`landsOnTarget`），应用完一定变成那道状态，不会"猜着合"。
 	 *
-	 * 只处理目标版本对得上的，最多 16 份（防御坏目录）；同一轮里按目标版本从大到小挑，
+	 * 只处理目标版本一致的，最多 16 份（防御坏目录）；同一轮里按目标版本从大到小挑，
 	 * 应用一份后状态变了，其余候选下一轮再算 —— 不拿旧计划硬套新状态。
 	 */
 	for (let guard = 0; guard < 16 && pending.length > 0; guard++) {

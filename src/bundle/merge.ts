@@ -38,7 +38,7 @@ import type { Logger } from '../utils/log';
  *
  * 顺带：拼装出来的包**跟"重新导一份"给接收方的东西是一样的**（同样的两个端点、同样的内容），
  * 而且中间版本的记录（`history`）也一并带上 —— 仍使用被合并掉的那一份的机器照样收得下
- * （见 `apply.ts` 的 `checkAncestor`：起点相等，或者"算一遍目标版本"正好对得上）。
+ * （见 `apply.ts` 的 `checkAncestor`：起点相等，或者"算一遍目标版本"正好一致）。
  */
 
 /** 一段可以合并的相邻更新包 */
@@ -385,7 +385,7 @@ export async function mergeBundleGroup(options: MergeOptions, plan: MergePlan): 
 		reused = false;
 	}
 	/**
-	 * 本机正好仍使用**段末那一点**时：只处理"原来记的包文件被这一趟移走"的情况。
+	 * 本机正好仍使用**段末那一点**时：只处理"原来记的包文件被本次移走"的情况。
 	 *
 	 * 合并出来的是**更新包**（差量），不是完整备份 —— 不能把 `fullFile` 改成它：
 	 * 后面"恢复本机改动"要按 `fullFile` 找 mode=full 的文件，记成更新包会报

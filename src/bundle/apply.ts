@@ -285,7 +285,7 @@ export interface ApplyReport {
 	/**
 	 * 严格档（「严格同步」）下"本地多出来、要移到回收目录"的文件数。
 	 *
-	 * 它也算在 `deletes` 里（通知里报的总数要对得上），单独拎出来是为了让界面说清楚：
+	 * 它也算在 `deletes` 里（通知里报的总数要一致），单独拎出来是为了让界面说清楚：
 	 * "删 3 个"里有 2 个是我自己新建的、包里送到的状态里没有它们。
 	 */
 	localExtras: number;
@@ -294,7 +294,7 @@ export interface ApplyReport {
 	 *
 	 * 只拉不推的机器规则是"跟对面严格相等"：对方包里只装变过的文件，本机在没被点名的
 	 * 文件上误改了，正常镜像会把它当成"我这一半"留着 —— 内容校验值就永远差一点。
-	 * 这一档会从起点那份完整备份里读回原版、把误改移到回收目录，应用完编号才对得上。
+	 * 这一档会从起点那份完整备份里读回原版、把误改移到回收目录，应用完编号才一致。
 	 */
 	restored: number;
 	/** 本地与包已经完全一致的条目数 */
@@ -418,7 +418,7 @@ export interface ApplyPlan {
 	/**
 	 * **应用完我就接在这个包的起点上**（它头部报的那一份完整备份）—— `null` ＝ 基准不动。
 	 *
-	 * 什么时候要动：这个包的起点**不是本机当前使用的这一份**（`checkAncestor` 里"算一遍目标版本对得上"
+	 * 什么时候要动：这个包的起点**不是本机当前使用的这一份**（`checkAncestor` 里"算一遍目标版本一致"
 	 * 那条例外放行的），而我的新内容确实就是"它那份起点 ＋ 这个包"。内容既然是从它长出来的，
 	 * 那才是我该使用的点 —— 两边这才回到同一份完整备份上，下一次互发的包直接收得下，
 	 * 不必每次都靠"算一遍目标版本"兜着。
@@ -433,7 +433,7 @@ export interface ApplyPlan {
 	 */
 	adoptBaseline: { files: Record<string, FileRecord>; generation: number; hash: string; file?: string | null } | null;
 	/**
-	 * **这一趟按包的起点对齐**（那个起点完整备份不在我"记录的基准"上，但文件就在本机）。
+	 * **本次按包的起点对齐**（那个起点完整备份不在我"记录的基准"上，但文件就在本机）。
 	 *
 	 * `null` ＝ 没采用这种方式。非空时：`contentBefore` 用的是这份祖先清单、`strictness` 是
 	 * `bundle-wins`（本机相对起点的那一半保留），应用完**基准接到它上面**（见 `adoptBaseline`）。
@@ -443,18 +443,18 @@ export interface ApplyPlan {
 		file: string;
 		hash: string;
 		generation: number | null;
-		/** 本机相对起点多出来 / 改过的路径（这一趟会保留它们） */
+		/** 本机相对起点多出来 / 改过的路径（本次会保留它们） */
 		localChanges: string[];
 	} | null;
 	/**
-	 * 这一趟是不是「对齐到对面」（只拉不推的机器）：应用完**与对方严格相等** ——
+	 * 本次是不是「对齐到对面」（只拉不推的机器）：应用完**与对方严格相等** ——
 	 * 本机在包里没点名的文件上误改的，这次会从基准完整备份恢复，不是留着当"我这一半"。
 	 *
 	 * 调用方据此决定：应用前**不要**把本机改动存成回传包（那是双向语义）。
 	 */
 	alignToPeer: boolean;
 	/**
-	 * **这一趟送到的那一点上有哪些目录**（严格镜像的收尾照它办：那一点上没有的目录都清掉，
+	 * **本次送到的那一点上有哪些目录**（严格镜像的收尾照它办：那一点上没有的目录都清掉，
 	 * 有的一个不少）。空目录也是内容的一部分，所以这份名单必须与那一点完全一致。
 	 */
 	deliveredDirs: string[];
@@ -528,7 +528,7 @@ export interface ApplyResult {
 	 */
 	stateIdCompare: StateIdCompare;
 	/**
-	 * **这一趟"动手的路径"到底落成了没有**（`collectApplyProblems` 逐条核对）：
+	 * **本次"动手的路径"到底落成了没有**（`collectApplyProblems` 逐条核对）：
 	 * 写 / 改名 / 删 / 补建的空文件夹。`ok === false` 表示计划说会到位的没到位 ——
 	 * 调用方据此执行 `recoverToBaselineAndApply`（强制回退到基准再应用一遍）。
 	 *
@@ -604,7 +604,7 @@ interface BaselineAnchor {
 	/** **包那一侧的整份内容**：起点清单打上条目、删除点名项（＝对方那一点的真实内容） */
 	remoteFiles: Record<string, FileRecord>;
 	remoteDirs: string[];
-	/** 本机相对我记的那份基准的改动（这一趟会保留） */
+	/** 本机相对我记的那份基准的改动（本次会保留） */
 	localChanges: string[];
 }
 
@@ -748,7 +748,7 @@ function resolveAnchor(
  * 算出来的校验值等于包头部报的 `targetBaselineHash` → 应用完正好变成对方那一点。
  *
  * 同一个判据两处用：`checkAncestor`（应用前放行）与 `incoming.ts`（自动接收时，
- * 起点不是本机当前使用的这一份、但目标版本对得上的恢复包也要能接）。**只读、只看头部与状态记录**，
+ * 起点不是本机当前使用的这一份、但目标版本一致的恢复包也要能接）。**只读、只看头部与状态记录**，
  * 不扫仓库 —— 自动接收每 30 秒都要跑，不能因为一个候选就扫一遍整库。
  * 有 `moves` 的包这里算不出移动（与 `checkAncestor` 的口径一致）：恢复包用 `noMoves` 导，
  * 避免带着移动来采用这种方式。
@@ -915,7 +915,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 *
 	 * 更新包是"从某份完整备份算到**某个状态**"的差量；应用它 ＝ 把内容整体换成那个状态。
 	 * 目标版本比本机的内容旧，就是**回退**（旧一点的笔记、已经被更新覆盖的文件回来了），
-	 * 而且因为"起点对得上"，它看起来完全合法 —— 这正是危险的地方。
+	 * 而且因为"起点一致"，它看起来完全合法 —— 这正是危险的地方。
 	 *
 	 * 规矩：**往前可以，往回只能靠完整备份**（完整备份本来就是还原点，用户是奔着那个状态去的）。
 	 * 两个例外：
@@ -1020,7 +1020,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	// 那些文件：包里只有一条 `move`，不带内容）会被当成"我这边多出来的"移到回收目录，
 	// 下一次再报"跟对方还差一点"。`fullFiles` 只在"恢复本机误改"那一步当**原版参考**用。
 	/**
-	 * **这一趟的"我这边记录的内容"**：
+	 * **本次的"我这边记录的内容"**：
 	 * - 平常 ＝ `state.bundle.files`（上次跟对方交换之后两边的内容）；
 	 * - **接上后续基准**时 ＝ `state.bundle.fullFiles`（＝我记的那份基准的清单）。
 	 *   三方比对的**共同祖先必须是它**：拿包的起点（更新的那份完整备份）当祖先，
@@ -1061,7 +1061,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	};
 	/**
 	 * **接上后续基准那种方式不撒这个种**：包里的 `base` 取自它自己的起点（更新的那份完整备份），
-	 * 而这一趟的祖先是**我记的那份更旧的基准** —— 撒进去等于把祖先改成了"对方那一点"。
+	 * 而本次的祖先是**我记的那份更旧的基准** —— 撒进去等于把祖先改成了"对方那一点"。
 	 */
 	if (!anchor) {
 		for (const entry of header.entries) seed(entry.path, entry.baseSize, entry.baseMtime);
@@ -1142,7 +1142,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 
 	/**
 	 * **本机当前使用的这一份完整备份**（`state.bundle.fullFiles`）—— 只在三处当"原版参考"：
-	 * 只拉那台恢复本机误改（`restore`）、移动自愈（记录被旧版本弄丢时认出"这还是起点的树"），
+	 * 只拉那台恢复本机误改（`restore`）、移动自愈（记录被旧版本丢失时认出"这还是起点的树"），
 	 * 以及**接上后续基准**（`catchUp`）那种方式的**三方比较祖先**（见 `resolveAnchor`）。
 	 * 别拿它当"我这边内容的内容"（见下面 `contentBefore`）。
 	 */
@@ -1169,7 +1169,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 		 * 只拉那台真正要额外做的是**恢复本机误改**（下面 `restore` 那一段）：
 		 * 目标点 ＝ 这份记录 ＋ 包里的条目 − 点名删除，不一致基准的部分从完整备份恢复。
 		 *
-		 * **接上后续基准**时换成包的起点清单（`anchor.listing`）：这一趟的目标版本 ＝
+		 * **接上后续基准**时换成包的起点清单（`anchor.listing`）：本次的目标版本 ＝
 		 * 那份完整备份 ＋ 包的条目，`nextFullFiles` 就得从它算起（`trackedBefore` 那份更旧，
 		 * 是三方比对的祖先，不是目标版本的底）。
 		 */
@@ -1241,7 +1241,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 				/**
 				 * **严格档不能只信大小 + 修改时间**。用户实测：应用完整备份后 8054 个文件
 				 * 内容仍与包不同，两边编号永远差一点 —— 那些文件大小一样、mtime 也一样
-				 * （拷来拷去保留时间的仓库很常见），这里判"没变"就跳过了写入。
+				 * （多次复制保留时间的仓库很常见），这里判"没变"就跳过了写入。
 				 * 有校验值就比校验值；没有（>64MB / 读失败）就当"没证明相同"，照写。
 				 */
 				if (!(mirrorFull || strict)) continue;
@@ -1492,7 +1492,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 		}
 	}
 	/**
-	 * 对齐到对面时**没有"我这一半"要回传**：本机跟目标不一样的改动，这一趟要么被包覆盖、
+	 * 对齐到对面时**没有"我这一半"要回传**：本机跟目标不一样的改动，本次要么被包覆盖、
 	 * 要么从基准恢复（下面的 `restore`）—— 它们不是要发给对方的东西。
 	 *
 	 * **「仅拉」的完整备份也一样**（它走完全镜像，`alignToPeer` 是 false）：那个方向
@@ -1534,7 +1534,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 */
 	const bundleRecordsDirs = Array.isArray(header.emptyDirs);
 	/**
-	 * **这一趟送到的那一点上有哪些目录**（镜像的收尾就照它办）。
+	 * **本次送到的那一点上有哪些目录**（镜像的收尾就照它办）。
 	 *
 	 * 空目录也是内容的一部分，所以"哪些目录该在"只能由**那一点**说了算：
 	 * - 包里的空文件夹（导出方的全部空文件夹，不是增量）＋ 条目的上级目录；
@@ -1556,10 +1556,10 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 * 自动接收那种方式会把它当成"要人看"，不会动手。
 	 */
 	const moveActions: ApplyAction[] = [];
-	/** 这一趟被 replace 的移动目标（那份旧的被移到回收目录了）：它们底下的条目必须重写一遍 */
+	/** 本次被 replace 的移动目标（那份旧的被移到回收目录了）：它们底下的条目必须重写一遍 */
 	const replacedTargets: { path: string; dir: boolean }[] = [];
 	/**
-	 * 这一趟**已经在磁盘上做完**的移动（源没了 / 目标里已经有同一份）：执行阶段照它把
+	 * 本次**已经在磁盘上做完**的移动（源没了 / 目标里已经有同一份）：执行阶段照它把
 	 * 状态里的记录从旧路径移到新路径。不这样处理，下一份累积包仍按旧路径算"点上有什么"，
 	 * 刚移动过去的东西又会被当成"本地多出来的"删掉。
 	 */
@@ -1567,7 +1567,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	const caseOnly = (a: string, b: string): boolean => a !== b && a.toLowerCase() === b.toLowerCase();
 	const moveSpecs = header.moves ?? [];
 	/**
-	 * **把这一趟的移动先"演"一遍**（只改这份影子清单，不碰磁盘）。
+	 * **把本次的移动先"演"一遍**（只改这份影子清单，不碰磁盘）。
 	 *
 	 * 不能只看扫描快照：累积更新包里，链式移动是**两条**操作（旧 → 中间、中间 → 新）。
 	 * 接收方可能仍在使用**基准**上（手里只有"旧"）—— 第一条把它移到"中间"之后，第二条的源
@@ -1576,7 +1576,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 * 影子清单让"前面那条移动移动过去的东西"能被后面的移动看见（执行阶段本来就按顺序做）。
 	 */
 	const plannedFiles = new Map(local.files);
-	/** 这一趟的移动**送到**的路径：后面拿它区分"本地原来就有"和"刚才搬过来的" */
+	/** 本次的移动**送到**的路径：后面拿它区分"本地原来就有"和"刚才搬过来的" */
 	const movedTo = new Set<string>();
 	/**
 	 * 点上**可以跟着移动走**的路径：我这边内容记录里的（`contentBefore`），
@@ -1610,7 +1610,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			/**
 			 * **源可能停在某个中间路径上**（0.17）：累积包现在只留"基准 → 现在"这一条移动，
 			 * 上几份包把它移到的那个中间路径由 `header.deleted` 点名（`state.bundle.ghosts`）。
-			 * 两个路径都不在时，按包带的 `size/mtime` 找唯一对得上的那一份当源 —— 见 `aliasSourceForFile`。
+			 * 两个路径都不在时，按包带的 `size/mtime` 找唯一一致的那一份当源 —— 见 `aliasSourceForFile`。
 			 */
 			let from = move.from;
 			let disk = plannedFiles.get(from);
@@ -1649,7 +1649,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			if (!disk) throw new Error(`包里要把 ${move.from} 改名成 ${move.to}，但本地没有源文件：让对方重发一份带内容的包`);
 			const base = contentBefore[from];
 			/**
-			 * **链式移动的第二跳**：源是这一趟前面那条移动刚搬过来的（不在扫描快照里、
+			 * **链式移动的第二跳**：源是本次前面那条移动刚搬过来的（不在扫描快照里、
 			 * 在影子清单里）。`contentBefore` 记的是更早那个路径、没有这一版 ——
 			 * 拿包自己带的 `size` / `mtime` 核对（导出端记的就是源该有的那一版）。
 			 */
@@ -1682,7 +1682,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			if (move.size !== undefined && !sameAsMove) {
 				throw new Error(`包里要把 ${move.from} 改名成 ${move.to}，但本地源文件与包记录的版本不一致`);
 			}
-			// 这一趟**别的**移动刚送到的目标（同一个目标两条移动）：包里自相矛盾，拒绝
+			// 本次**别的**移动刚送到的目标（同一个目标两条移动）：包里自相矛盾，拒绝
 			if (movedTo.has(move.to) && !local.files.has(move.to)) {
 				throw new Error(`包里要把 ${move.from} 改名成 ${move.to}，但本地目标已经存在：先把它移到别处`);
 			}
@@ -1727,7 +1727,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 		/**
 		 * **源目录可能停在某个中间路径上**（0.17）：包里只留"基准 → 现在"这一条目录移动，
 		 * 上一份包把它搬成的中间目录由删除清单点名（`state.bundle.ghosts`）。
-		 * 两个目录都不在时按"子树里的文件与起点那一份逐条对得上"认出中间目录（`aliasSourceForDir`），
+		 * 两个目录都不在时按"子树里的文件与起点那一份逐条一致"认出中间目录（`aliasSourceForDir`），
 		 * 整棵移动过去；识别不出来才报错（走强制回退）。
 		 */
 		let fromDir = move.from;
@@ -1821,7 +1821,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 		if (!sourceDir || sourceUnder.length === 0) {
 			/**
 			 * **仍使用中间目录**（0.17）：包里只有"基准 → 现在"这一条移动，上一份包已经把它
-			 * 搬成了某个中间目录；那个目录在删除清单里点着名。按子树的文件逐条对得上认出来，
+			 * 搬成了某个中间目录；那个目录在删除清单里点着名。按子树的文件逐条一致认出来，
 			 * 从这里整棵移动过去 —— 不必先镜像回基准。
 			 */
 			if (!sourceDir) {
@@ -2018,13 +2018,13 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	}
 	actions.unshift(...moveActions);
 	/**
-	 * **这一趟之后该有哪些目录** ＝ `emptyDirs` ＋ 每个文件的**所有上级目录**（一路往上加）。
+	 * **本次之后该有哪些目录** ＝ `emptyDirs` ＋ 每个文件的**所有上级目录**（一路往上加）。
 	 *
-	 * 只加直接父目录会漏掉爷爷目录 —— 真机 2026-10-28：`temp/verify-017/new.md` 是这一趟
+	 * 只加直接父目录会漏掉爷爷目录 —— 真机 2026-10-28：`temp/verify-017/new.md` 是本次
 	 * 新建的，而 `temp` 在上一份包之后变空了、又在 `state.bundle.dirs` 里，于是被排进
 	 * "该删的空文件夹"；写完新文件之后 `temp` 里已经有 `verify-017`，`rmdir` 当然失败 →
 	 * `effects.ok = false` → 接收层无需变更一次**强制回退**（真机日志里那次 `recovered: true`）。
-	 * 目录是**内容**：只要它底下（任意深度）有这一趟送到的文件，它自己就得留着。
+	 * 目录是**内容**：只要它底下（任意深度）有本次送到的文件，它自己就得留着。
 	 */
 	const deliveredDirs = new Set<string>(header.emptyDirs ?? []);
 	for (const file of Object.keys(deliveredFiles)) {
@@ -2262,7 +2262,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
  * `base` 版本（条目与点名删除都带着）、点名的删除按 `base` 加回来 —— 得到的正是
  * **对方导出时当前使用的那个版本**（更新包的每个 `base` 一律取自那份完整备份的清单，见 `export.ts`）。
  *
- * **必须用头部那个 `baselineHash` 验一遍**才对得上号：差一条都不认。
+ * **必须用头部那个 `baselineHash` 验一遍**才一致号：差一条都不认。
  * 验不过（旧包没带 base / 有些条目没写成 / 目标版本里混进了起点上没有的东西）就返回 `null` ——
  * 宁可不动基准，也不能把一个假点记上去（那会让两边的"以同一份完整备份为基准"变成谎话）。
  */
@@ -2309,7 +2309,7 @@ interface BaselineBundleSource {
  * **中间那一份**包（或者手工搬过），文件现在就躺在某个中间路径上 —— 那个路径在
  * `header.deleted` 里点着名（累积删除清单），盘上却还在。
  *
- * 判据只有一条：**记录完全对得上**（大小 + 修改时间在容差内；文件移动还带 `size/mtime`），
+ * 判据只有一条：**记录完全一致**（大小 + 修改时间在容差内；文件移动还带 `size/mtime`），
  * 而且那个路径**不在"本次送达的目标版本"上**（`delivered` 里有它的不是"被移动的旧身份"）。
  * 候选必须唯一 —— 有两个同样大小的（例如两份一样的附件）就返回 null，让调用方报错走强制回退，
  * 绝不猜着搬。
@@ -2744,7 +2744,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 	}
 
 	// 收尾：**把那一点上没有的目录清掉**（空目录也是内容的一部分，所以这不是"同时处理空壳"，
-	// 而是镜像的收尾动作）。`plan.deliveredDirs` 就是"这一趟之后该有哪些目录"：
+	// 而是镜像的收尾动作）。`plan.deliveredDirs` 就是"本次之后该有哪些目录"：
 	// 那一点上有、本地没建出来的（比如空文件夹）上面刚建好了，剩下的空目录就都是那一点上没有的。
 	// 传 `keep` 是为了**别把刚建好的那些又收掉**（实际出现过：对面把一个文件夹里的文件删光、
 	// 文件夹留着，这边删完文件同时把空壳收掉 → 内容校验值立即不一致，用户看到"还差一点"而文件一个不差）。
@@ -2960,7 +2960,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 			const fromPrefix = `${action.from}/`;
 			const toPrefix = `${action.path}/`;
 			/**
-			 * 源的记录可能来自两处：应用前的 `contentBefore`，和**这一趟前面几跳刚搬过来**的
+			 * 源的记录可能来自两处：应用前的 `contentBefore`，和**本次前面几跳刚搬过来**的
 			 * `freshAnchor`（链式改名：旧 → 中间 → 最终，同一个包里两条 rename）。
 			 * 只移动 `contentBefore` 的话，中间那一跳的记录会留在 `freshAnchor` 里 ——
 			 * `nextFullFiles` 拼出来就有一条"磁盘上已经不在"的假记录。
@@ -3052,7 +3052,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 		delete freshAnchor[action.path];
 	}
 
-	// 目录基准：**照"这一趟送到的那一点"记**（`plan.deliveredDirs`），不是只记包里点过名的。
+	// 目录基准：**照"本次送到的那一点"记**（`plan.deliveredDirs`），不是只记包里点过名的。
 	//
 	// 实际出现过：更新包只带"变过的文件"，`dirsInBundle` 里只有这些文件的上级目录；
 	// 一台有多层目录的机器应用完更新包后，`state.bundle.dirs` 只剩那一小撮目录 ——
@@ -3079,14 +3079,14 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 	 *   内容那一半照旧前进（`files` / `history` / `dirs` / 版本 / 内容校验值），
 	 *   所以下一个包还是从同一份完整备份往外算（累积语义），这一点是"回传对方直接收得下"的关键。
 	 * - **例外：这个包的起点不是本机当前使用的这一份**（`plan.adoptBaseline`，`checkAncestor` 那条
-	 *   "算一遍目标版本对得上"放行的）→ 基准跟着它走。内容上我的新状态就是"它那份起点 ＋ 这个包"，
+	 *   "算一遍目标版本一致"放行的）→ 基准跟着它走。内容上我的新状态就是"它那份起点 ＋ 这个包"，
 	 *   再把我留在一个它没有的旧点上，两边就永远不一致（下一次还要靠"算一遍目标版本"兜着），
 	 *   我一导出更新包又变成"从我那个旧点算起的整库回声"。
 	 *
 	 * ⚠ **"换到基准上"＝包里点名的都写成 / 删成了**（`failed` 与 `foldersKept` 都为空），
 	 * 不是"此刻内容编号与包一致"：仍使用一个点的机器**允许有本地改动**（检查点走合并档、
 	 * 或只拉那台还没恢复完，都可能有），那些改动在"点之上"，不算没写成。
-	 * 但文件没写成 / 文件夹删不掉时，这一趟只是"改了大部分"；这时把点换过去就是谎报基准 ——
+	 * 但文件没写成 / 文件夹删不掉时，本次只是"改了大部分"；这时把点换过去就是谎报基准 ——
 	 * 用户报的现场：应用 100 代完整备份之后列表标着「← 本机现在的基准」、版本却还是 108、
 	 * 内容校验值也不一致，之后导出的包全无法应用。旧包没记内容校验值时没法对账，照老规矩认。
 	 */
@@ -3128,7 +3128,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 				...(item.baseHash ? { hash: item.baseHash } : {}),
 			};
 		}
-		// 这一趟写回来的路径又从"幽灵"变回正常内容
+		// 本次写回来的路径又从"幽灵"变回正常内容
 		for (const entry of plan.info.header.entries) delete ghosts[entry.path];
 		for (const path of Object.keys(ghosts)) {
 			if (inventory.files.has(path)) delete ghosts[path];
@@ -3248,7 +3248,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 /**
  * **把仓库拉回"包的内容"**：完整备份落不准时的第二次镜像。
  *
- * 只处理包里的校验值（`entry.hash`）：对得上才算相同，对不上就重写；没有校验值
+ * 只处理包里的校验值（`entry.hash`）：一致才算相同，不一致就重写；没有校验值
  * （单个 >64MB 或读失败）同样重写。本机多出来的文件进回收目录，多余的目录真删
  * （只删得掉空目录，删不掉的留给 `stateIdGap` 报）。
  */

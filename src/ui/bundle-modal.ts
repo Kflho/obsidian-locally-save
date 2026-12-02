@@ -255,7 +255,7 @@ export class ExportBundleModal extends Modal {
 		this.statusEl = contentEl.createEl('p', { cls: 'locally-save-hint' });
 		this.renderWhere();
 
-		// 同时可以管理：包攒多了、看到过时的，不用关掉这个窗再去导入弹窗里删
+		// 同时可以管理：包包数量多了、看到过时的，不用关掉这个窗再去导入弹窗里删
 		this.list = new BundleListView(this.plugin, contentEl, {
 			baseDir: () => this.effectiveDir(),
 			// 回收站那一行也显示：在**这个**弹窗里删掉的包，得能在这儿看到它去哪了
@@ -1070,7 +1070,7 @@ export class ApplyBundleModal extends Modal {
 			 * 严格档会覆盖 / 移走我这边的东西 → 先把"我这一半"存成一个包。
 			 *
 			 * **每次都试着存**（不再看 `pendingChanges` 那个数）：那个数是"相对我自己使用的完整备份"算的，
-			 * 完整备份那一趟会漏（见 `parkLocalChanges`）；真没什么可存时这一趟只是白扫一遍，
+			 * 完整备份那一趟会漏（见 `parkLocalChanges`）；真没什么可存时本次只是白扫一遍，
 			 * 会直接告诉我们"没有差别"（返回 null），不写空包。
 			 *
 			 * **只拉不推不存"我这一半"**：目标是跟对面严格相等，本机误改会被 `restore`

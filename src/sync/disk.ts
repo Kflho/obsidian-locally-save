@@ -247,7 +247,7 @@ export async function removeFile(absPath: string): Promise<void> {
 
 /**
  * 把文件移到回收目录（而不是直接删）。
- * 同盘用 rename（瞬间完成）；跨盘会失败，退回「复制 + 删除」。
+ * 同盘用 rename（不产生复制）；跨盘会失败，退回「复制 + 删除」。
  */
 export async function moveToTrash(absPath: string, trashRoot: string, relPath: string, stamp: string): Promise<void> {
 	const target = toNative(trashRoot, `${stamp}/${relPath}`);

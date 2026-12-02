@@ -32,13 +32,13 @@ import { formatStamp } from '../utils/format';
  */
 
 export interface GitSyncReport {
-	/** 这一趟提交了什么（没有变化就是 null） */
+	/** 本次提交了什么（没有变化就是 null） */
 	committed: { commit: string; files: string[] } | null;
-	/** 这一趟从远程新落下来的包（相对路径） */
+	/** 本次从远程新落下来的包（相对路径） */
 	pulled: string[];
-	/** 这一趟按远程的删除撤下的包（相对路径；本机跟着删，回收站里留一份） */
+	/** 本次按远程的删除撤下的包（相对路径；本机跟着删，回收站里留一份） */
 	deleted: string[];
-	/** 这一趟真的推上去了没有 */
+	/** 本次真的推上去了没有 */
 	pushed: boolean;
 	/** 远程还是空仓库（第一次推就是这种情况） */
 	remoteEmpty: boolean;
@@ -48,7 +48,7 @@ export interface GitSyncReport {
 	behind: number;
 	/** 现在的 HEAD（空仓库是 null） */
 	head: string | null;
-	/** 这一趟是不是刚建了远程仓库（界面上要说一句"接上了"） */
+	/** 本次是不是刚建了远程仓库（界面上要说一句"接上了"） */
 	createdShelf: boolean;
 	/** 远程仓库是外层仓库的子目录（提交/推送只涉及远程仓库那一段，但推的是整个分支） */
 	hosted: boolean;
@@ -99,7 +99,7 @@ export async function syncShelf(options: ShelfOptions): Promise<GitSyncReport> {
 	 * - 插件**主动撤下**的（`bundle/manage.ts` 的移到回收站 / 彻底删除、被新包取代的老包）记过记号，
 	 *   照旧提交并推到对面（"删包要同步"那条没变）；
 	 * - 别的（用户在文件夹里删的）一律当成"我这份副本丢了"：**从 HEAD 恢复回来**，
-	 *   于是这一趟只剩拉取，不会把自己删的东西推到远程、也不会因为多出一笔本地提交卡在"不能快进"。
+	 *   于是本次只剩拉取，不会把自己删的东西推到远程、也不会因为多出一笔本地提交卡在"不能快进"。
 	 */
 	const salvaged = await salvageDroppedBundles(git, dir, layout);
 	if (salvaged.length > 0) {
@@ -131,7 +131,7 @@ export async function syncShelf(options: ShelfOptions): Promise<GitSyncReport> {
 		throw fetched.error;
 	}
 
-	// 这一趟**从远程真正落下来**的包 ＝ 合并把哪几个 .lsave 加进了仓库（见 `pulledBundles`）
+	// 本次**从远程真正落下来**的包 ＝ 合并把哪几个 .lsave 加进了仓库（见 `pulledBundles`）
 	const pulled = await pulledBundles(git, baseHead, layout, dir, before, options.trashDir);
 	// 反面：远程撤下的包。删了本机文件，界面要说一句（没有这个数就只剩"包自己消失了"）
 	const deleted = await removedBundles(git, baseHead, layout);
@@ -253,11 +253,11 @@ async function salvageDroppedBundles(git: GitRunner, dir: string, layout: ShelfL
 }
 
 export interface ShelfRefreshReport {
-	/** 本地原来比远程多几笔提交（这一趟被丢掉） */
+	/** 本地原来比远程多几笔提交（本次被丢掉） */
 	dropped: number;
 	/** 对齐之后的 HEAD */
 	head: string | null;
-	/** 这一趟新出现的包（文件名） */
+	/** 本次新出现的包（文件名） */
 	pulled: string[];
 }
 
@@ -570,7 +570,7 @@ function pushOnce(git: GitRunner, branch: string): Promise<GitResult> {
 }
 
 /**
- * 这一趟**从远程真正落下来**的包（同步包文件夹里的相对路径）。
+ * 本次**从远程真正落下来**的包（同步包文件夹里的相对路径）。
  *
  * 判据是 git 自己的差异（`baseHead..HEAD` 里新增的 `.lsave`），不是"磁盘上前后多了哪些文件"：
  * - 磁盘快照会把**本机在同步窗口里自己写下的东西**算成"从远程收到" —— 导出的包、
@@ -614,7 +614,7 @@ async function pulledBundles(
 }
 
 /**
- * 这一趟**从远程撤下**的包（同步包文件夹里的相对路径）。
+ * 本次**从远程撤下**的包（同步包文件夹里的相对路径）。
  *
  * 与 `pulledBundles` 同一套口径：只看 `baseHead..HEAD` 里被删的 `.lsave`，`baseHead` 在**提交之后**读 ——
  * 本机自己删的包（在文件夹里删、插件里的移到回收站）已经落进那一笔提交，不会被算成"远程撤下的"。
@@ -846,7 +846,7 @@ function treeOfPrev(prevTree: string, fallback: string): string {
 }
 
 /**
- * 远程仓库上现在有哪些包（相对路径，正斜杠；给"这一趟拉下来哪些"对账用）。
+ * 远程仓库上现在有哪些包（相对路径，正斜杠；给"本次拉下来哪些"对账用）。
  *
  * 跳过 `.git`、回收站、本插件自己的 `.lsave` 目录与符号链接 —— 它们都不该出现在账里。
  */

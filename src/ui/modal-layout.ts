@@ -1,7 +1,7 @@
 /**
  * 统一弹窗外观：宽度类加在 `.modal` 上，内容类加在 `.modal-content` 上。
  *
- * 以前只给内容区加类，选择器写的是 `.modal.locally-save-modal`，两边对不上，
+ * 以前只给内容区加类，选择器写的是 `.modal.locally-save-modal`，两边不一致，
  * 弹窗实际一直是默认 560px；说明一长就折成三四行、列表行被按钮挤成竖排。
  * 1.15 实测：`--modal-width` 不改变 `.modal` 宽度，`width` 才生效。
  */

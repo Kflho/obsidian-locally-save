@@ -73,7 +73,7 @@ export interface ExportOptions {
 	 *
 	 * 给一个基准校验值 ＝ 送到**那一份完整备份记着的那一刻**：内容取自那份包的负载
 	 * （不是你现在的仓库 —— b 那一刻的版本可能早就被改过了）。于是能导一份
-	 * "从 a 到 b"的差分更新包：对方仍使用 a ，收下就正好等于 b，内容校验值立即对得上。
+	 * "从 a 到 b"的差分更新包：对方仍使用 a ，收下就正好等于 b，内容校验值立即一致。
 	 *
 	 * 同样：**找不到就报错**，不悄悄改成"到最新" —— 那会把内容完全不同的包发给对方。
 	 */
@@ -105,7 +105,7 @@ export interface ExportOptions {
 	/** 配置目录名（运行时才知道，用户可能改过） */
 	configDir?: string;
 	/**
-	 * **这些路径这一趟不用管**（`parkLocalChangesFor` 用它排掉"对方那份包已经处理了的"）。
+	 * **这些路径本次不用管**（`parkLocalChangesFor` 用它排掉"对方那份包已经处理了的"）。
 	 *
 	 * 需要排：存包时的起点是"对方那份包**送到**的那一点"，于是"我本地跟它不一样"的文件里
 	 * 混着两种东西 —— **我改过的**（要存进包 ✓）和**我压根没动、只是比对方旧**的（对方包里
@@ -383,7 +383,7 @@ function hasLocalChanges(state: PluginState, inventory: Inventory): boolean {
  * 给"要不要换基准""立一份新完整备份"这类决定用的：用户得先看到"我这边有多少东西
  * 是基准里没有的"，才知道换掉基准会不会把没传出去的改动留在一份老包上。
  * 判据与导出挑成员同一条（大小 + 修改时间，2 秒容差），所以数字跟"下一次导更新包
- * 会装几个文件"对得上。
+ * 会装几个文件"一致。
  *
  * `null` ＝ 本机还没有基准（没导过、也没应用过完整备份），那就算不出来。
  */
@@ -430,7 +430,7 @@ interface BundleWork {
 	history: Record<string, FileRecord[]>;
 	picked: string[];
 	deleted: BundleDeletedEntry[];
-	/** 这一趟识别出来的移动/改名（不占负载，接收方直接改名） */
+	/** 本次识别出来的移动/改名（不占负载，接收方直接改名） */
 	moves: BundleMove[];
 	/**
 	 * **累积删除清单**（`state.bundle.ghosts`，0.17）：base 之后出现过、后来没了的路径。
@@ -879,7 +879,7 @@ async function prepareBundle(options: ExportOptions, mode: BundleMode): Promise<
 	// ------------------------------------------------------ 挑出要装进包的文件
 	let picked: string[] = [];
 	let deleted: BundleDeletedEntry[] = [];
-	/** 这一趟不用管的路径（见 `ExportOptions.skipPaths`）：起点/终点两侧的比较都跳过它们 */
+	/** 本次不用管的路径（见 `ExportOptions.skipPaths`）：起点/终点两侧的比较都跳过它们 */
 	const skip = new Set(options.skipPaths ?? []);
 	const pushDeleted = (file: string, base: FileRecord) => {
 		if (skip.has(file)) return;
@@ -1007,7 +1007,7 @@ async function prepareBundle(options: ExportOptions, mode: BundleMode): Promise<
 		for (const file of options.forcePaths ?? []) {
 			if (skip.has(file) || !inventory.files.has(file) || picked.includes(file)) continue;
 			picked.push(file);
-			// 它本来在删除清单里（比如移动/改名留下的旧路径）就划掉：这一趟要的是"路径在"
+			// 它本来在删除清单里（比如移动/改名留下的旧路径）就划掉：本次要的是"路径在"
 			deleted = deleted.filter(item => item.path !== file);
 		}
 	}
@@ -1063,9 +1063,9 @@ export interface BundleExportPreview {
 	deleted: string[];
 	/** 更新包基于的那份完整备份是第几代；null ＝ 还没立过基准 */
 	anchorGeneration: number | null;
-	/** 那份完整备份的**基准校验值** —— 选起点认的就是它（跟对方「更新记录」里那个对得上） */
+	/** 那份完整备份的**基准校验值** —— 选起点认的就是它（跟对方「更新记录」里那个一致） */
 	anchorFingerprint: string | null;
-	/** 那份完整备份的文件名（界面上对得上号） */
+	/** 那份完整备份的文件名（界面上一致号） */
 	anchorName: string | null;
 	/** 终点：null ＝ 最新（当前仓库）；有值 ＝ 送到那份完整备份那一刻（差分更新包） */
 	targetGeneration: number | null;
@@ -1097,7 +1097,7 @@ export async function planBundleExport(options: ExportOptions): Promise<BundleEx
 			bytes += work.target ? (work.target.files[file]?.size ?? 0) : (work.inventory.files.get(file)?.size ?? 0);
 		}
 		/**
-		 * 幽灵删除里**已经点名过的**不算"这一趟的新变化"：它们会继续跟着包走（累积清单），
+		 * 幽灵删除里**已经点名过的**不算"本次的新变化"：它们会继续跟着包走（累积清单），
 		 * 但预览说的是"这次会变什么"。否则什么都没改时预览也会说"名点删除 N 个"。
 		 */
 		const carriedGhosts = new Set(Object.keys(work.state.bundle?.ghosts ?? {}));
@@ -1641,7 +1641,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 		bundleId,
 		file: path.basename(file),
 		// 记录里记的是**这个包从哪一代到哪一代**（指定了起点 / 终点时就是指定的那两代）——
-		// 界面上"第 N → M 代"那行要跟包头部对得上
+		// 界面上"第 N → M 代"那行要跟包头部一致
 		base: mode === 'changes' ? (anchor?.generation ?? null) : null,
 		target: targetGeneration,
 		entries: sources.length,
@@ -1837,7 +1837,7 @@ export function landedAnchorOf(
  * **合成起点的那一份**送到的那一点上有哪些目录（算内容校验值用）。
  *
  * 两份来源：合成起点自带的空目录（对方那份包记着的"我有这些空文件夹"）＋ 目标版本上文件的上级目录。
- * 与接收方应用完自己扫出来的那份对得上（根目录不算一条 —— 扫描出来的目录清单里也没有它）。
+ * 与接收方应用完自己扫出来的那份一致（根目录不算一条 —— 扫描出来的目录清单里也没有它）。
  */
 function landedDirsOf(anchor: BundleAnchor, landedPoint: Record<string, FileRecord>): string[] {
 	const dirs = new Set<string>(anchor.emptyDirs ?? []);

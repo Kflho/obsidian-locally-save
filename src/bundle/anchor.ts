@@ -164,7 +164,7 @@ export function pickAnchor(anchors: BundleAnchor[], hash: string): BundleAnchor 
  *
  * **版本与编号必须一起写**：版本号是"这份内容走到第几版"（好认、好读），
  * 但它识别不出"我们是不是从同一份完整备份分出来的" —— 那件事只有**基准校验值**说了算。
- * 所以标签里两个都在：先报第几代（人读的），再报校验值 / 内容校验值（机器对得上的）。
+ * 所以标签里两个都在：先报第几代（人读的），再报校验值 / 内容校验值（机器一致的）。
  */
 export function describeAnchor(anchor: AnchorRef, end: 'from' | 'to' = 'from'): string {
 	const id = end === 'from'

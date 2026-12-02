@@ -852,7 +852,7 @@ async function rememberGit(plugin: LocallySavePlugin, record: GitSyncRecord): Pr
 }
 
 /**
- * 手动推送和拉取那一句：**git 这一层**干了什么 + **内容这一层**各台机器对不对得上。
+ * 手动推送和拉取那一句：**git 这一层**干了什么 + **内容这一层**各台机器对不一致。
  *
  * 不再只写"同步完成"：推上去不等于对方应用了，更不等于两边内容一样；
  * `peer` 那半句来自 `.lsave-peers`（状态栏同一套判据），会明确说"一致 / 待上报 / 不同步"。

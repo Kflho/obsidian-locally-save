@@ -227,7 +227,7 @@ function normalizePeer(raw: Partial<PeerState> | null): PeerState | null {
 }
 
 /**
- * 一台机器和我这边的内容对得上吗：
+ * 一台机器和我这边的内容一致吗：
  * - `same`：内容校验值相同 —— 内容一致；
  * - `different`：它上报的状态比我新（或同一时间），编号却不同 —— 真没同步；
  * - `stale`：它上次上报**早于**我最近一次应用/导出 —— 我这边刚动过，它还没报新状态，

@@ -78,7 +78,7 @@ export function registerCommands(plugin: LocallySavePlugin): void {
 	// 应用差分更新包之后本机没有这个基准的包文件：补一份（自动接收那种方式已经自动做，这里手动补漏）
 	register(plugin, 'copy-baseline-bundle', '导出当前库的完整备份…', () =>
 		baselineCopyAction(plugin));
-	// 换过几次基准之后"到底哪份对得上"：本机基准 / 盘上的完整备份 / 各台电脑报的基准
+	// 换过几次基准之后"到底哪份一致"：本机基准 / 盘上的完整备份 / 各台电脑报的基准
 	register(plugin, 'check-baseline', '检查本电脑与其他电脑的完整备份…', () =>
 		baselineHealthAction(plugin.app, plugin, defaultBundleDir(plugin)));
 

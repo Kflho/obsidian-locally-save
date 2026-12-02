@@ -157,7 +157,7 @@ export async function isHostedShelf(
 }
 
 export interface ShelfPrepared {
-	/** 这一趟新建了独立的 `.git`（子目录形态永远是 false） */
+	/** 本次新建了独立的 `.git`（子目录形态永远是 false） */
 	created: boolean;
 	/** 远程仓库是外层仓库的一个子目录 */
 	hosted: boolean;
@@ -195,7 +195,7 @@ export async function prepareShelf(options: ShelfOptions): Promise<ShelfPrepared
 		 * 它被上面的 `.gitignore` 挡住、不提交，但 git 照样读它。
 		 *
 		 * 必须有的原因：外层仓库常常开着 `core.autocrlf`（本机就是 true），而纯文本的包
-		 * 被换行转换改过字节后，接收方校验对不上，只会报「文件可能在传输中损坏了」。
+		 * 被换行转换改过字节后，接收方校验不一致，只会报「文件可能在传输中损坏了」。
 		 */
 		await ensureInfoFile(path.join(dir, '.gitattributes'), ATTRIBUTES);
 		if (layout.branch === '') {
