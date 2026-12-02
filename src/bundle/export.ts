@@ -924,7 +924,7 @@ async function prepareBundle(options: ExportOptions, mode: BundleMode): Promise<
 	picked.sort();
 
 	// 「从 a 到 b」的包，内容由**两份完整备份**决定，重新导出只会写出一个一模一样的文件 ——
-	// 已经躺在 changes/ 里就直说，别写（自动导出那种方式尤其要紧：它会一轮接一轮地跑）
+	// 已经躺在 changes/ 里就直说，别写（自动导出那种方式尤其要紧：它会一轮接一轮地执行）
 	const existing = target ? await findExistingCheckpoint(options, state, anchor, target) : null;
 
 	/**
@@ -1372,7 +1372,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 	const sources: BundleSource[] = [];
 	/** 进度的分母：**要打进包里的文件数**；分子是"已经打进去几个"，从 0 数到它 */
 	const progressTotal = picked.length;
-	// 开跑先报一次 0，并**强制让一帧**：数字得真的从 0 开始显示。
+	// 开始执行先报一次 0，并**强制让一帧**：数字得真的从 0 开始显示。
 	// DOM 写进去要等浏览器拿到渲染机会才画得出来，不让这一帧就会被后面的循环挤掉。
 	options.onProgress?.(0, progressTotal, picked[0] ?? '');
 	await yieldToUi();
@@ -1633,7 +1633,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 	raiseGeneration(state, targetGeneration, anchor?.generation);
 	state.lastExportedBundleId = bundleId;
 	pruneHashes(state, new Set(inventory.files.keys()));
-	// 记一笔"我导出过什么"（界面上的「更新记录」）—— 只在包写成功、状态要落盘时才记
+	// 记一笔"我导出过什么"（界面上的「更新记录」）—— 只在包写成功、状态要写入磁盘时才记
 	const logEntry: BundleLogEntry = {
 		at: now,
 		direction: 'export',
@@ -1655,7 +1655,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 	appendBundleLog(state, logEntry);
 	await saveState(options.stateFile, state);
 
-	// 旧的更新包该退休了 —— 但必须**等新包写成功、状态也落盘之后**再动它们：
+	// 旧的更新包该退休了 —— 但必须**等新包写成功、状态也写入磁盘之后**再动它们：
 	// 旧包是"目前唯一的改动备份"，新包还没写入就先把旧的删了，导出一旦失败就什么都不剩。
 	// 一律清理（以前是个设置项）：更新包是累积的，旧包留着纯占地、还让人以为漏应用了；
 	// 没删掉的那些会在报告里如实说明理由（别的分支 / 版本不比新包小）

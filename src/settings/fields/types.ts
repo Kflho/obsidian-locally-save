@@ -120,7 +120,7 @@ export interface ActionSpec<T = PluginSettings> {
 /**
  * 一个分区。
  *
- * - `group`：直接铺在面板上的顶层小节；
+ * - `group`：直接显示在面板上的顶层小节；
  * - `page`：Obsidian 1.13+ 的可展开一页，1.13 以下显示成一个小节 + 若干小标题。
  *
  * 本插件的页面都按"用户要干什么"分，不按代码模块分。

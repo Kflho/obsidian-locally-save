@@ -51,7 +51,7 @@ export interface GitSyncOptions {
 	background?: boolean;
 }
 
-/** 从设置拼出引擎要的远程仓库参数；没填全就返回 null */
+/** 从设置生成引擎要的远程仓库参数；没填全就返回 null */
 function shelfOptions(plugin: LocallySavePlugin): ShelfOptions | null {
 	const base = bundleBaseDir(plugin.settings);
 	const remote = plugin.settings.gitRemote.trim();
@@ -120,7 +120,7 @@ export async function syncGitNow(
 	try {
 		// 先把自己的状态写进远程仓库（别人拉下来就知道我在哪一步），再提交 / 拉 / 推
 		const state = await loadState(plugin.stateFile());
-		// 状态文件还没建时，`loadState` 每次都会给一个新的 copyId —— 先落盘，别让状态文件在远程仓库上"换名字"
+		// 状态文件还没建时，`loadState` 每次都会给一个新的 copyId —— 先写入磁盘，别让状态文件在远程仓库上"换名字"
 		if (!fs.existsSync(plugin.stateFile())) await saveState(plugin.stateFile(), state);
 		const peer = await writePeer(shelf.dir, state, plugin.vaultName());
 		if (peer.error) plugin.log.debug(`写本电脑状态失败：${peer.error}`);

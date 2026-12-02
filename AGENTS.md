@@ -90,7 +90,7 @@ npm test
 - 测试跨平台：路径用 `path.join` / `toNative`，不写字面量 Windows 路径。
 - 提交信息不用 ASCII 双引号（用 `「」`）；长消息写文件用 `git commit -F`。
 - 覆盖类改动先写用例：覆盖本地已有内容时，本地那份先进回收目录，判据是“包里这条比本机基准旧”；同一版本只接收最新的一份。
-- 跑整套测试，不只跑一个文件；`stale-baseline` / `anchor-start` / `baseline-anchor` 用 `N/M checks passed` 汇总。
+- 运行整套测试，不只运行一个文件；`stale-baseline` / `anchor-start` / `baseline-anchor` 用 `N/M checks passed` 汇总。
 
 ## 用词
 
@@ -98,7 +98,7 @@ npm test
 
 ## 发布
 
-打 tag → push tag；Release 工作流自己创建 release 并挂三个资产。不要手动 `gh release create`；手动先建会与工作流冲突。误建时：`gh release delete <tag> --yes` → `gh run rerun <run-id>`。
+打 tag → push tag；Release 工作流自己创建 release 并附带三个资产。不要手动 `gh release create`；手动先建会与工作流冲突。误建时：`gh release delete <tag> --yes` → `gh run rerun <run-id>`。
 
 ## 未完成
 

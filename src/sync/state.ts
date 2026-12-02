@@ -135,7 +135,7 @@ export interface StateIdRecord extends StateIdInfo {
 /**
  * 最近一次 git 同步的结果（状态栏与设置页读它）。
  *
- * 只记结果，不记凭据：远程地址在设置里，token 一律不落盘（用系统 git 的 credential helper / SSH）。
+ * 只记结果，不记凭据：远程地址在设置里，token 一律不写入磁盘（用系统 git 的 credential helper / SSH）。
  * 旧状态文件没有这一项 → null，界面不显示 git 那半句。
  */
 export interface GitSyncRecord {

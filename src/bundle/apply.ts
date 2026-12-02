@@ -27,7 +27,7 @@ import type { ConflictStrategy, FileRecord, Inventory, SyncAction } from '../syn
  * 应用同步包 —— **先算后做**两步走。
  *
  * `planBundleApply()` 只读不写：把包和本地逐条比一遍，给出报告；接收方看过之后再
- * `executeBundlePlan()` 真正落盘。所以"打开包"这一步是安全的，可以随便点。
+ * `executeBundlePlan()` 真正写入磁盘。所以"打开包"这一步是安全的，可以随便点。
  *
  * ## 核心：包就是"对方"，应用完与包严格一致
  *
@@ -348,7 +348,7 @@ export interface ApplyReport {
 	bundleDirsUnknown: boolean;
 }
 
-/** 一条要落盘的动作（由比对结果翻译而来） */
+/** 一条要写入磁盘的动作（由比对结果翻译而来） */
 export type ApplyAction =
 	/**
 	 * 用包里的内容写进这个路径（新增或覆盖）；backup ＝ 先把本地那份移到回收目录。
@@ -374,7 +374,7 @@ export type ApplyAction =
 	/**
 	 * 本机误改、但**这个包没点名**的路径：从起点那份完整备份读回原版。
 	 *
-	 * 只在"对齐到对面"（只拉不推）时出现。内容和 `write` 一样落盘，区别是内容来自
+	 * 只在"对齐到对面"（只拉不推）时出现。内容和 `write` 一样写入磁盘，区别是内容来自
 	 * **另一份包**（`sourceFile` / `sourceInfo`），不是当前这份更新包。
 	 */
 	| {
@@ -517,7 +517,7 @@ export interface ApplyResult {
 	conflictCopies: string[];
 	durationMs: number;
 	/**
-	 * **应用完这一刻我这边**的内容校验值（见 `sync/state-id.ts`）——落盘进状态文件，
+	 * **应用完这一刻我这边**的内容校验值（见 `sync/state-id.ts`）——写入磁盘进状态文件，
 	 * 更新记录里也记一条。它跟 `plan.report.peerStateId` 一比就见分晓。
 	 */
 	stateId: StateIdRecord;
@@ -706,7 +706,7 @@ function resolveAnchor(
 	}
 
 	/**
-	 * 无法应用、只能镜像：把"那份包在哪、为什么"交回去 —— 调用方会把这份提示挂到
+	 * 无法应用、只能镜像：把"那份包在哪、为什么"交回去 —— 调用方会把这份提示传给
 	 * `checkAncestor` 原来那句拒收消息上（**消息不换**：那两句出路本来就说得很清楚），
 	 * 界面再据此多出一个「按第 N 版镜像对齐」的按钮。
 	 */
@@ -749,7 +749,7 @@ function resolveAnchor(
  *
  * 同一个判据两处用：`checkAncestor`（应用前放行）与 `incoming.ts`（自动接收时，
  * 起点不是本机当前使用的这一份、但目标版本一致的恢复包也要能接）。**只读、只看头部与状态记录**，
- * 不扫仓库 —— 自动接收每 30 秒都要跑，不能因为一个候选就扫一遍整库。
+ * 不扫仓库 —— 自动接收每 30 秒都要执行，不能因为一个候选就扫一遍整库。
  * 有 `moves` 的包这里算不出移动（与 `checkAncestor` 的口径一致）：恢复包用 `noMoves` 导，
  * 避免带着移动来采用这种方式。
  */
@@ -992,7 +992,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	/**
 	 * **对齐到对面**（只拉不推）：目标是"对方那一点"，不是"我的内容 ＋ 对方的改动"。
 	 * 只跟严格档一起用 —— 合并档没有"严格相等"这回事，也就无从恢复。
-	 * 接上后续基准那种方式是"保留我这一半"，与它矛盾：`resolveAnchor` 撞上 `alignToPeer`
+	 * 接上后续基准那种方式是"保留我这一半"，与它矛盾：`resolveAnchor` 遇到 `alignToPeer`
 	 * 直接给镜像保底的提示，走不到这里。
 	 */
 	const alignToPeer = options.alignToPeer === true && !mirrorFull && strictness === 'mirror';
@@ -1442,7 +1442,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 
 	// "包要求删、但本地改过所以保留"的：只统计，不动手（删除是唯一不可逆的动作）
 	let keptDeletes = 0;
-	// 多余文件按最终动作统一次数（严格镜像的删除收尾在移动算完之后才跑 —— 见下面那段，
+	// 多余文件按最终动作统一次数（严格镜像的删除收尾在移动算完之后才执行 —— 见下面那段，
 	// 所以这里不能再减一遍；`extraDeletes` 在收尾之后统一算）
 
 	// ------------------------------------------------- 我这边的"另一半"
@@ -2525,7 +2525,7 @@ function dirsInBundle(header: BundleInfo['header']): Set<string> {
 	return dirs;
 }
 
-/** 真正落盘 */
+/** 真正写入磁盘 */
 /**
  * 同一时间只允许执行一次应用。
  *
@@ -2879,7 +2879,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 	/**
 	 * **完整备份镜像一律采纳包的号**（见上面那段"版本 ＝ 内容版本号"）。
 	 *
-	 * 不再使用 `max()`：镜像没落准时（有删不掉的目录 / 写失败的文件），老号会一直挂着 ——
+	 * 不再使用 `max()`：镜像没落准时（有删不掉的目录 / 写失败的文件），老号会一直保留 ——
 	 * 用户那台机器就是这样对外报"我在第 392 版"，而内容停在第 112 版，
 	 * 连对表文件（peer）都这样写，对面的人与 agent 全被带偏。落不准由 `applyDrift` 如实说。
 	 */
@@ -2943,11 +2943,11 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 	 * 照它算出来的新清单就不是包送到的那一份了（见 `ApplyPlan.contentBefore`）。
 	 */
 	const contentBefore: Record<string, FileRecord> = { ...plan.contentBefore };
-	/** 这次**真的写成了一致**的那些条目（新清单由它拼出来） */
+	/** 这次**真的写成了一致**的那些条目（新清单由它构造出来） */
 	const freshAnchor: Record<string, FileRecord> = {};
 	/**
 	 * 移动操作已经执行完了：把新路径记进来、旧路径从清单里划掉。
-	 * 这一步必须在条目循环之前做 —— `nextFullFiles` 由 `contentBefore + freshAnchor` 拼出来。
+	 * 这一步必须在条目循环之前做 —— `nextFullFiles` 由 `contentBefore + freshAnchor` 构造出来。
 	 *
 	 * **只在新路径真的有了那一条时才划掉旧记录**：改名可能失败（目标被占 / 文件被锁 /
 	 * 跨盘目录 rename 报错）。失败时源还老老实实躺在旧路径上，把记录划掉等于告诉下一轮
@@ -2963,7 +2963,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 			 * 源的记录可能来自两处：应用前的 `contentBefore`，和**本次前面几跳刚搬过来**的
 			 * `freshAnchor`（链式改名：旧 → 中间 → 最终，同一个包里两条 rename）。
 			 * 只移动 `contentBefore` 的话，中间那一跳的记录会留在 `freshAnchor` 里 ——
-			 * `nextFullFiles` 拼出来就有一条"磁盘上已经不在"的假记录。
+			 * `nextFullFiles` 构造出来就有一条"磁盘上已经不在"的假记录。
 			 */
 			const under = [...Object.keys(contentBefore), ...Object.keys(freshAnchor)]
 				.filter(item => item.startsWith(fromPrefix));

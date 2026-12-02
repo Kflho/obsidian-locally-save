@@ -60,14 +60,14 @@ export default class LocallySavePlugin extends Plugin {
 	 * 正在导出：定时触发看到它就让路。
 	 *
 	 * 真正的串行锁在 `ui/actions.ts` 的 `exportBundlesNow`（那里是所有导出入口的交汇点）；
-	 * 这个标记是给 `tick()` 用的 —— 不然一轮跑了 10 分钟时，每 30 秒的节拍都会去敲一次门。
+	 * 这个标记是给 `tick()` 用的 —— 不然一轮执行了 10 分钟时，每 30 秒的节拍都会去敲一次门。
 	 */
 	bundleBusy = false;
 	/**
 	 * 正在检查 / 应用"别人发来的包"（`autoApplyIncoming` 那种方式）。
 	 *
 	 * 与 `bundleBusy` 分开记：两件事都会写文件（一个写包目录、一个写仓库），
-	 * 一拍之内不许同时开跑 —— 导出要扫仓库，正好扫到"应用到一半"的仓库就麻烦了。
+	 * 一拍之内不许同时开始执行 —— 导出要扫仓库，正好扫到"应用到一半"的仓库就麻烦了。
 	 */
 	incomingBusy = false;
 	/** 上一次定时同步（导出）执行完毕的时间（定时同步靠它判断到没到点） */
@@ -76,7 +76,7 @@ export default class LocallySavePlugin extends Plugin {
 	 * 正在和 git 远程同步。
 	 *
 	 * 与导出 / 接收互斥：同步会往同步包文件夹里写文件、也会读它，
-	 * 与应用（`apply.ts` 的 `applying`）也不许同时开跑 —— 那条由 `ui/git.ts` 自己查。
+	 * 与应用（`apply.ts` 的 `applying`）也不许同时开始执行 —— 那条由 `ui/git.ts` 自己查。
 	 */
 	gitBusy = false;
 	/** 上一次 git 同步的时间（拉取的节拍靠它；启动时是 0，所以第一拍就会拉） */
@@ -108,7 +108,7 @@ export default class LocallySavePlugin extends Plugin {
 			enabled: () => this.settings.debugLog !== false,
 		});
 		setDebugSink((event, data, error) => { void this.debugLog.log(event, data, error); });
-		// 第一笔就落盘：用户看到「没有 debug.log」时，能立刻区分"插件没加载"和"没出过错"
+		// 第一笔就写入磁盘：用户看到「没有 debug.log」时，能立刻区分"插件没加载"和"没出过错"
 		/**
 		 * **磁盘上的版本**（`manifest.json`）也记一笔。
 		 *

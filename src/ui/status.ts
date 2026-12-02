@@ -21,7 +21,7 @@ export interface PeerStatusText {
 	details: string[];
 }
 
-/** 把“每台机器上报的状态”翻成状态栏那一截（纯函数，测试直接跑） */
+/** 把“每台机器上报的状态”翻成状态栏那一截（纯函数，测试直接运行） */
 export function peerStatusText(peers: PeerState[], state: PluginState): PeerStatusText {
 	const mine = state.stateId?.id ?? null;
 	const at = state.stateId?.at ?? 0;
