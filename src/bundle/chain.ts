@@ -21,7 +21,7 @@ import { toNative } from '../utils/paths';
  * （`baselineHash`）与"**我变成哪一个基准**"（`targetBaselineHash`，
  * 见 `bundle/export.ts`），首尾相接就串起来了。
  *
- * 为什么需要它（用户提的）：本机的点与"文件夹里有哪些包"原本是两件互不相干的事，全靠人手动对齐 ——
+ * 需要它（用户提的）的原因：本机的点与"文件夹里有哪些包"原本是两件互不相干的事，全靠人手动对齐 ——
  * 手上有第 39 版的点、文件夹里是一条 39→46 的链，得手动重新导出一份完整备份才跟得上。
  *
  * 三条判据：
@@ -100,7 +100,7 @@ export async function planChain(
 	const state = await loadState(options.stateFile);
 	const bundles = (await listBundles(baseDir)).filter(item => item.header);
 
-	// 链上的包：同一分支 + 认得出"从哪一点来、变成哪一点"
+	// 链上的包：同一分支 + 识别得出"从哪一点来、变成哪一点"
 	const sameLineage = bundles.filter(item => item.header?.lineage === state.lineage);
 	const nodes = sameLineage.map(node);
 

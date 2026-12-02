@@ -53,7 +53,7 @@ export function bundleDirHint(): string {
 /**
  * **「仅拉」＝只收不发**（`direction: download`）：自动导出、「立即同步」、回传都不写包。
  *
- * 为什么连"完整备份"也不导：这台机器的职责是跟着对面走，写一份包出来只会在远程仓库上多一份
+ * 连"完整备份"也不导的原因：这台机器的职责是跟着对面走，写一份包出来只会在远程仓库上多一份
  * 没人要的东西（而且完整备份很大）。要导就手动点「导出同步包…」——那是用户的明确动作。
  */
 export function isReceiveOnly(settings: PluginSettings): boolean {
@@ -131,7 +131,7 @@ export async function exportBundlesNow(
 	 * 这个方向一个包都不写 —— 启动 / 定时 / 保存后 / 「立即同步」/ 回传都不写，
 	 * 手动「导出同步包…」是用户的明确动作，走的是另一条路（`exportBundleAction`）。
 	 *
-	 * 为什么要拦在这里：以前只在 `main.tickExport` 与 `syncNow` 里判，任何新入口
+	 * 需要拦在这里：以前只在 `main.tickExport` 与 `syncNow` 里判，任何新入口
 	 * （命令、别的面板按钮）忘了判就会在"只收不发"的机器上写出一份包，
 	 * 下一轮 Git 同步一并把它推上去 —— 用户报过"回退了某一份完整备份之后，
 	 * 只同步没想导出，包却被上传了"。
@@ -271,7 +271,7 @@ async function runExport(
 /**
  * 状态栏 / 同步总结里那句"对方：…"：读本地远程仓库的 peer 状态文件，不联网。
  *
- * 只认状态栏同一个判据（`peerStatusText`），别在这里另写一套 —— 两处说法不一致时，
+ * 只处理状态栏同一个判据（`peerStatusText`），别在这里另写一套 —— 两处说法不一致时，
  * 用户会以为"通知说同步了、右下角说没同步"是插件坏了。
  */
 async function peerShortFor(plugin: LocallySavePlugin, base: string): Promise<string | null> {
@@ -662,7 +662,7 @@ function exportOptions(
 		outDir: base,
 		configDir: plugin.configDir(),
 		// 「从哪个状态到哪个状态」：设置里那两个下拉（留空 ＝ 最新）。导出时按它算。
-		// 值是**基准校验值**（不是版本号）：版本号只说"内容走到第几版"，认不出"这是哪一份完整备份"
+		// 值是**基准校验值**（不是版本号）：版本号只说"内容走到第几版"，识别不出"这是哪一份完整备份"
 		baseFingerprint: anchorFingerprintOf(plugin.settings.changesFromState),
 		toFingerprint: anchorFingerprintOf(plugin.settings.changesToState),
 		...(inventory ? { inventory } : {}),
@@ -690,8 +690,8 @@ function applyOptionsFor(plugin: LocallySavePlugin, file: string): ApplyOptions 
 /**
  * 把"刚合并完的状态"导成更新包（欠账回传，git 方向 `both` 用）。
  *
- * 为什么不能使用 `exportBundlesNow`：那条路第一步就是"自上次导出以来有没有变化"，
- * 应用刚落完盘、状态刚写成合并后的样子 —— 它会判成"没变化"直接返回。
+ * 不能使用 `exportBundlesNow`的原因：那条路第一步就是"自上次导出以来有没有变化"，
+ * 应用刚落完盘、状态刚写成合并后的内容 —— 它会判成"没变化"直接返回。
  * 这里直接调引擎：它按"自基准以来变过的文件"挑，合并进来的对方改动也在里面。
  * 失败只记日志：这一轮已经应用成功了，回传下次同步还能补。
  */
@@ -758,10 +758,10 @@ function incomingPolicy(plugin: LocallySavePlugin, direction: SyncDirection): In
 }
 
 /**
- * **整理更新包**：每一拍（30 秒）在 git 推送和拉取之前看一眼 `changes/`，把
+ * **整理更新包**：每一拍（30 秒）在 git 推送和拉取之前检查一次 `changes/`，把
  * "起点已经没人用"和"同组里还有更新的一份"移到回收站（0.18.2）。
  *
- * 为什么放在自动节拍上而不是只在导出时清：**最后一台机器跟上来的时候，没有任何人导出**。
+ * 放在自动节拍上而不是只在导出时清的原因：**最后一台机器跟上来的时候，没有任何人导出**。
  * 那种情况下老包会永远躺在远程仓库上（用户看到的"仓库越攒越乱"）。放在推送和拉取**之前**，
  * 清出来的删除就在同一拍被提交、推走，别的终端拉一次也跟着没掉。
  *
@@ -848,7 +848,7 @@ function confirmIncomingApply(
 }
 
 /**
- * 看一眼同步包文件夹里有没有"给我的新包"，按方向处理。
+ * 检查一次同步包文件夹里有没有"给我的新包"，按方向处理。
  *
  * 由 `main.tick()` 每 30 秒调一次，安全策略与基准判定在 `bundle/incoming.ts` 里；
  * 这里只负责"方向 → 策略"、通知、状态栏与"这一拍干了活没有"。
@@ -900,8 +900,8 @@ export async function checkIncomingBundles(
 		 *
 		 * **只在 `both` 方向做**：`upload` 只推、`download` 只拉（不写包），都不该自动发；
 		 * 导出的是"从基准到我现在的状态"的累积更新包，对面以同一份基准为准就能收。
-		 * 不能等"自上次导出以来有变化"那条判据 —— 应用已经把状态记录更新成合并后的样子了，
-		 * 那条判据会判成"没变化"，于是永远不回传（这正是"单向传输"的老毛病）。
+		 * 不能等"自上次导出以来有变化"那条判据 —— 应用已经把状态记录更新成合并后的内容了，
+		 * 那条判据会判成"没变化"，于是永远不回传（这正是"单向传输"的老问题）。
 		 */
 		if (
 			sweep.applied.length > 0
@@ -936,7 +936,7 @@ export async function checkIncomingBundles(
 /**
  * 收下了但还无法应用的那几份：**同一个包只提示一次**（内存里记着）。
  *
- * 为什么不落盘：它们随时可能因为"缺的那一份起点到了"就能应用 —— 落盘记成"处理过了"
+ * 不落盘的原因：它们随时可能因为"缺的那一份起点到了"就能应用 —— 落盘记成"处理过了"
  * 就再也自动无法应用了（得用户手动去点）。而每 30 秒重提示一遍又太吵，
  * 所以只在内存里记一笔：重启后再提示一次，可以接受。
  */

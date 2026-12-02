@@ -8,7 +8,7 @@ import type { FileRecord } from './types';
 /**
  * 「内容校验值」—— **整个仓库现在长什么样**的短校验值，回答"两边的文件到底一样吗"。
  *
- * 为什么还需要它（0.10.1 之后版本号已经能表示"谁更新"了）：版本号回答"这是第几版内容"、
+ * 还需要它（0.10.1 之后版本号已经能表示"谁更新"了）的原因：版本号回答"这是第几版内容"、
  * 基准校验值回答"我们从哪一份完整备份分出来的"，而**"此刻两边的文件到底一样不一样"**
  * 只有把内容本身算一遍才答得准 —— 两台机器各自改过、又碰巧改成一样，版本号与基准都不一致，
  * 但内容确实一致（用户提的："需要一个编号让用户能确定当前文件状态，如哈希值，
@@ -48,7 +48,7 @@ export async function computeStateId(options: {
 	for (const [path, record] of options.files) {
 		files++;
 		// 冷缓存时这一步要读一遍仓库（几个 GB 的话是好几秒）—— 按时间让帧，界面别僵住。
-		// 它**不报进度**：导出进度只认"打进包里几个文件"，别把内部步骤编进那个数字。
+		// 它**不报进度**：导出进度只处理"打进包里几个文件"，别把内部步骤编进那个数字。
 		lastYieldAt = await yieldIfDue(lastYieldAt);
 		const known = options.hashes?.get(path);
 		const hash = known ?? await fingerprint(options.vaultRoot, options.state, path, record, true);

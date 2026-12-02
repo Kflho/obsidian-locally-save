@@ -18,7 +18,7 @@ export interface DroppedFile {
 export interface DropResult {
 	/** 认出完整路径时给出；否则为 null */
 	path: string | null;
-	/** 认不出时的原因（直接展示给用户） */
+	/** 识别不出时的原因（直接展示给用户） */
 	error: string | null;
 }
 

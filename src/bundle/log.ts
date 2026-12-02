@@ -5,7 +5,7 @@ import type { ExportOutcome } from './export';
 /**
  * 同步包更新记录：**像 git log 那样，把"收发过哪些包"摊开**。
  *
- * 为什么需要：状态文件只记"现在什么样"（基准是哪一代、校验值是什么），用户看不出
+ * 需要的原因：状态文件只记"现在什么样"（基准是哪一代、校验值是什么），用户看不出
  * "我是从哪份完整备份开始的、中间收过谁的更新包、现在离基准有多远、有哪些还没发出去"。
  * 两台机器来回搬的时候，这些恰恰是最想知道的（用户提的："类似 git 的更新记录"）。
  *
@@ -64,7 +64,7 @@ export function describeLastActivity(state: PluginState): string {
 }
 
 /**
- * 内容校验值怎么念：`3f9a2c1d（10378 个文件 · 4321 个文件夹）`。
+ * 内容校验值念的做法：`3f9a2c1d（10378 个文件 · 4321 个文件夹）`。
  * 没能核验内容的文件必须写出来 —— 那种情况下编号不是完全的内容校验值。
  */
 export function describeStateId(info: StateIdInfo | null | undefined): string {
@@ -77,7 +77,7 @@ export function describeStateId(info: StateIdInfo | null | undefined): string {
 /**
  * 同步包界面上那一行「本机现在在哪儿」——**版本与内容校验值必须一起写**。
  *
- * 为什么不能只写版本号：它只说"内容走到第几版"，
+ * 不能只写版本号的原因：它只说"内容走到第几版"，
  * 回答不了"两边文件一样吗"；内容校验值才回答得了。用户专门提过要两个一起看。
  *
  * "用哪一份完整备份上"也要写：0.14 起**只有完整备份会改变这个位置**
@@ -98,7 +98,7 @@ export function describeLocalState(state: PluginState): string {
  * 两个号都写出来：**起点从哪一代、这一份变成第几代** —— 用户要的就是这个
  * （"54 → 55"）；回退之后再导出时，目标版本号从高水位往后发，这里一看就知道没撞号。
  * 差分更新包要点明**内容到那一刻为止**（它不代表你现在的仓库）；起点一律带上**基准校验值**——
- * 对方「更新记录」顶部写的就是它，不一致就是"基准不一致"（版本号说不出是哪一份完整备份，光看代认不出来）。
+ * 对方「更新记录」顶部写的就是它，不一致就是"基准不一致"（版本号说不出是哪一份完整备份，光看代识别不出来）。
  */
 export function describeExportRange(outcome: ExportOutcome): string {
 	const anchor = outcome.anchor;

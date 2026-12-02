@@ -9,7 +9,7 @@ import { byDepthDesc, dirnameRel } from '../utils/paths';
  * ```
  *   上次同步记下的状态（state）  ← 基准
  *         ↙            ↘
- *   本地现在的样子    副本现在的样子
+ *   本地现在的内容    副本现在的内容
  * ```
  *
  * 只有跟基准不一样的那一侧才算"改过"。两边都改过 → 按冲突策略处理；
@@ -22,7 +22,7 @@ import { byDepthDesc, dirnameRel } from '../utils/paths';
  * 配对成功就改成"在对侧直接改名"—— 数据不丢，也不用重传一遍。
  */
 
-/** 两个记录算不算"同一个样子" */
+/** 两个记录算不算"同一个内容" */
 export function sameRecord(a: FileRecord, b: FileRecord, toleranceMs: number): boolean {
 	return a.size === b.size && Math.abs(a.mtime - b.mtime) <= toleranceMs;
 }

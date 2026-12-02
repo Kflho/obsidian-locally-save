@@ -25,7 +25,7 @@ import { formatStamp } from '../utils/format';
  *
  * 0.16 起远程仓库可能是**别人仓库里的一个子目录**（比如 `kf-personal-data/locally-save`）。
  * 那种形态下这个模块的纪律更紧（细节见 `shelf.ts`）：
- * - 提交只认远程仓库自己那一段（`git add -A -- .`，cwd 就在远程仓库里），绝不整仓 `add -A`；
+ * - 提交只处理远程仓库自己那一段（`git add -A -- .`，cwd 就在远程仓库里），绝不整仓 `add -A`；
  * - **绝不 rebase、绝不 abort** 外层仓库的合并 —— 那里可能有用户的提交和正在做的事；
  *   对不齐就报错停下，让人来处理；
  * - 推的是外层仓库当前的**整个分支**（git 只能推分支），这一点界面上会写明。
@@ -76,10 +76,10 @@ export async function syncShelf(options: ShelfOptions): Promise<GitSyncReport> {
 	if (hosted) {
 		// 外层仓库里有没做完的 rebase / merge：那是用户的活，插件不碰，也不在这上面动手
 		if (await hasStuckState(git, dir)) {
-			throw new Error('这个仓库里还有没做完的 rebase / merge：先把它收拾掉再同步（插件不会替你中止）。');
+			throw new Error('这个仓库里还有没做完的 rebase / merge：先把它处理掉再同步（插件不会替你中止）。');
 		}
 	} else {
-		// 上一次卡在半路的 rebase / merge：先收拾掉，否则后面每条命令都会失败
+		// 上一次卡在半路的 rebase / merge：先处理掉，否则后面每条命令都会失败
 		await clearStuckState(dir, git);
 	}
 
@@ -111,7 +111,7 @@ export async function syncShelf(options: ShelfOptions): Promise<GitSyncReport> {
 	/**
 	 * 记账的起点：**提交之后**的 HEAD。
 	 *
-	 * 为什么取在提交之后：本机刚写进包目录的东西（导出的包、回收站备份、"应用前先把改动存下来"
+	 * 取在提交之后的原因：本机刚写进包目录的东西（导出的包、回收站备份、"应用前先把改动存下来"
 	 * 那一份）不算法"从远程拉到"；把它们算进去，界面上就会说一句
 	 * 「已从 Git 远程接收 1 个同步包」—— 而远程那边其实没有本机的包（用户报的现场：
 	 * 一台"没有更新包"，另一台却一直提示"收到你们的更新包"）。
@@ -164,7 +164,7 @@ export async function syncShelf(options: ShelfOptions): Promise<GitSyncReport> {
 /**
  * 推送；被另一台机器抢先时**自动再拉一遍、再推一次**（不解析本地化文案，只看结果变没变）。
  *
- * 为什么会撞：两边都在 30 秒的节拍上工作，A 推完 B 才推，B 的远程引用还是旧的 ——
+ * 会撞的原因：两边都在 30 秒的节拍上工作，A 推完 B 才推，B 的远程引用还是旧的 ——
  * 这是**正常情况**，不是错误。真正推不上去（认证 / 权限 / 网络）才会抛。
  */
 export async function pushWithRetry(
@@ -281,7 +281,7 @@ export async function refreshShelf(options: ShelfOptions): Promise<ShelfRefreshR
 	const git = gitRunner(options);
 	const branch = layout.hosted ? layout.branch : options.branch;
 	if (layout.hosted && await hasStuckState(git, dir)) {
-		throw new Error('这个仓库里还有没做完的 rebase / merge：先把它收拾掉再刷新（插件不会替你中止）');
+		throw new Error('这个仓库里还有没做完的 rebase / merge：先把它处理掉再刷新（插件不会替你中止）');
 	}
 	const refreshSteps = 3;
 	const stage = (index: number, label: string): void => {
@@ -661,7 +661,7 @@ async function syncSingleCommit(
 		stage(1, `本机少掉的 ${salvaged.length} 个包已备份进回收站，删除会同步出去…`);
 	}
 
-	/** 本机"上次同步后的样子"：只有按它才说得清远程改了什么 */
+	/** 本机"上次同步后的内容"：只有按它才说得清远程改了什么 */
 	const prevTree = await treeOf(git, 'HEAD');
 	await stageShelf(git);
 
@@ -683,7 +683,7 @@ async function syncSingleCommit(
 
 	stage(5, '推送远程…');
 	const published = await publishSingle(git, dir, branch, remoteTree, prevTree, remoteEmpty);
-	// 本机也要收拾：每次同步都会留下一个不再引用的旧提交（reflog 还挂着它）
+	// 本机也要处理：每次同步都会留下一个不再引用的旧提交（reflog 还挂着它）
 	await pruneLocal(git);
 	const head = await git(['rev-parse', '--verify', '--quiet', 'HEAD']);
 	return {
@@ -733,7 +733,7 @@ async function stageShelf(git: GitRunner): Promise<void> {
 /**
  * 把远程那棵树取回工作区：远程新增/改过的覆盖本地，远程删掉的本地也删。
  *
- * 为什么不用 merge：两个单提交没有共同祖先，合并必然冲突；而远程仓库里只有整个文件，
+ * 不用 merge的原因：两个单提交没有共同祖先，合并必然冲突；而远程仓库里只有整个文件，
  * 按路径覆盖就是正确语义。
  *
  * 返回给界面报数的是**包**（`.lsave`）：`.lsave-peers/*.json` 是各台机器的对表文件，
@@ -840,7 +840,7 @@ async function publishSingle(
 	throw new Error('把包推到远程失败');
 }
 
-/** 远程那份要按"我们上一次的样子"对齐：优先用本机旧 HEAD，没有就用这次建的树 */
+/** 远程那份要按"我们上一次的内容"对齐：优先用本机旧 HEAD，没有就用这次建的树 */
 function treeOfPrev(prevTree: string, fallback: string): string {
 	return prevTree !== '' ? prevTree : fallback;
 }

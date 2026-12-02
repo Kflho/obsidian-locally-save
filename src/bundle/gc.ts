@@ -127,7 +127,7 @@ export async function planBundleGc(
 		}
 		const base = baselineOfBundle(header);
 		if (!base) {
-			plan.kept.push({ name: item.name, why: '旧版包没记基准校验值，认不出它的起点' });
+			plan.kept.push({ name: item.name, why: '旧版包没记基准校验值，识别不出它的起点' });
 			continue;
 		}
 		if (!inUse.has(base)) {

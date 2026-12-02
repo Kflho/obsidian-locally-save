@@ -7,7 +7,7 @@ import type { PluginState } from '../sync/state';
 /**
  * 远程仓库里的**每台机器的小状态**（对表用，不是包）。
  *
- * 为什么要有：包是单向广播 —— 对方不应用，我这边永远不知道它到了哪一步。
+ * 需要有：包是单向广播 —— 对方不应用，我这边永远不知道它到了哪一步。
  * git 远程仓库既然是共享的，每台机器往 `.lsave-peers/<copyId>.json` 写一小份自己的状态
  * （内容校验值、用哪份完整备份上、最后导出 / 应用了哪个包），同步时跟着提交；
  * 拉一下就能回答三个问题：
@@ -49,7 +49,7 @@ export interface PeerState {
 	/**
 	 * **最近一次接收失败的原因**（0.15.9 起；没有就不写这个字段）。
 	 *
-	 * 为什么放进对表文件：接收失败只留在本机 `sync-state.json` / `debug.log`，
+	 * 放进对表文件的原因：接收失败只留在本机 `sync-state.json` / `debug.log`，
 	 * 对面想排查只能等这边的人手动发日志（283 就卡在这里）。peer 文件本来就跟着远程仓库同步，
 	 * 同时带上"哪个包、什么原因"，对面拉一次就能看到，不用再要日志。
 	 */
@@ -77,7 +77,7 @@ export function buildPeer(state: PluginState): PeerState {
 	const lastExport = [...log].reverse().find(entry => entry.direction === 'export');
 	const lastApply = [...log].reverse().find(entry => entry.direction === 'apply');
 	const incoming = Array.isArray(state.incoming) ? state.incoming : [];
-	// 只认**最后一笔**：后来应用成功过，就不该再挂着旧的失败原因
+	// 只处理**最后一笔**：后来应用成功过，就不该再挂着旧的失败原因
 	const lastIncoming = incoming[incoming.length - 1];
 	const lastFailure = lastIncoming?.note === 'failed' ? lastIncoming : undefined;
 	return {
@@ -332,7 +332,7 @@ export function describePeerDetail(
 				: match === 'unknown'
 					? '尚未上报内容校验值'
 					: '内容与本机不同步';
-	// 多台机器时最容易混：仓库都叫 obsidian。**主机名 + copyId 前 8 位**才认得出是哪台
+	// 多台机器时最容易混：仓库都叫 obsidian。**主机名 + copyId 前 8 位**才识别得出是哪台
 	const label = [peer.vault, peer.host, shortId(peer.copyId)].filter(item => item !== '');
 	const sentences = [`另一台（${label.join(' · ')}）${verdict}。`];
 	if (peer.stateId && myStateId) {

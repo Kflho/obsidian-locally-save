@@ -159,7 +159,7 @@ export interface PluginSettings {
 	 * 更新包**从哪个状态**开始：留空 ＝ **本机当前使用的这一份完整备份**（默认）；否则是**基准校验值**
 	 * （16 位十六进制，见 `bundle/baseline.ts`）。
 	 *
-	 * 为什么存校验值而不是版本号：版本号说的是"内容走到第几版"，
+	 * 存校验值而不是版本号的原因：版本号说的是"内容走到第几版"，
 	 * 两边的"第 32 版"完全可能是**两份不同的完整备份**。用户实测踩过：按"第 32 版"
 	 * 选起点，对方回「基准不一致」—— 选中的那份根本不是对方手里那份。
 	 * 校验值是内容的直接证据，也是对方「更新记录」顶部那行「基准：… · 校验值 xxxx」里的值。
@@ -284,7 +284,7 @@ export function coerceLogLevel(value: unknown): LogLevel {
 	return coerceChoice(value, LOG_LEVELS, DEFAULT_SETTINGS.logLevel);
 }
 
-/** 方向：只认那三个值，其余回落默认（`both`） */
+/** 方向：只处理那三个值，其余回落默认（`both`） */
 export function coerceDirection(value: unknown): SyncDirection {
 	return coerceChoice(value, ['both', 'upload', 'download'] as const, DEFAULT_SETTINGS.syncDirection);
 }
@@ -297,7 +297,7 @@ export function coerceBundleMode(value: unknown): 'full' | 'changes' {
  * 「从哪个状态 / 到哪个状态」的取值：留空 ＝ 最新，其余必须是**基准校验值**
  * （16 位十六进制，大小写都收，统一成小写）。
  *
- * 为什么不是版本号：版本号说不出"我们是从哪一份完整备份分出来的"，两边的"第 32 版"可能是两份不同的完整备份
+ * 不是版本号的原因：版本号说不出"我们是从哪一份完整备份分出来的"，两边的"第 32 版"可能是两份不同的完整备份
  * （用户实测踩过：按代选起点 → 对面报「基准不一致」）。校验值才是"这是哪一份东西"的判据。
  *
  * 这里只做形状检查：万一那一份完整备份已经不在目录里了，导出时会明确报错并列出

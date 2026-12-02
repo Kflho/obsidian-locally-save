@@ -543,7 +543,7 @@ export class ApplyBundleModal extends Modal {
 
 		// ---------------------------------------------------------- 应用方式
 		// **没有可选项**（0.11 起）：完整备份与更新包都走严格同步 ——
-		// "应用完这个仓库就是包里的样子"是唯一一条能保证两边内容校验值立即一致的语义，
+		// "应用完这个仓库就是包里的内容"是唯一一条能保证两边内容校验值立即一致的语义，
 		// 所以这一段只是一个说明，不是控件。
 		contentEl.createEl('p', {
 			text: '应用方式：严格同步。包里的文件覆盖本电脑同名文件；本电脑多出的文件移到回收站；应用后仓库内容与包一致。',
@@ -620,7 +620,7 @@ export class ApplyBundleModal extends Modal {
 	 * **一步到底**：行内那个「应用…」按钮 → 先算一遍（报告留在窗口里），能算出来就直接应用。
 	 *
 	 * 会删文件 / 覆盖本地改动的那种仍然会弹确认框（`apply()` 里的 `isDestructivePlan` 那道闸），
-	 * 所以少点一下不等于少看一眼。
+	 * 所以少点一下不等于少检查一次。
 	 */
 	private async selectThenApply(file: string): Promise<void> {
 		await this.select(file);
@@ -927,7 +927,7 @@ export class ApplyBundleModal extends Modal {
 		}
 
 		// 包里**点名了哪些文件**：折叠着列出来。
-		// 为什么值得占这块地方：用户报过"更新里明明写了 X，却没应用" ——
+		// 值得占这块地方的原因：用户报过"更新里明明写了 X，却没应用" ——
 		// 一看这个列表就知道"包里压根没有那个文件"，不用去猜是应用失败还是对方没打包。
 		const entries = plan.info.header.entries;
 		const deletedNames = plan.info.header.deleted.map(item => item.path);

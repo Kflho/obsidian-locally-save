@@ -13,7 +13,7 @@ export function setupModal(modal: { modalEl?: HTMLElement; contentEl?: HTMLEleme
 /**
  * 打开"应用同步包"对话框时，把 Obsidian 窗口**叫到前台**。
  *
- * 为什么：双击 .lsave（走 obsidian:// 链接）或把文件拖进来时，Obsidian 可能还在别的窗口后面，
+ * 原因：双击 .lsave（走 obsidian:// 链接）或把文件拖进来时，Obsidian 可能还在别的窗口后面，
  * 用户会以为"点了没反应"。
  *
  * **只叫到前台，不动窗口大小 / 位置**。以前这里还会试着把窗口顶到最大（理由是"应用要跑几秒，

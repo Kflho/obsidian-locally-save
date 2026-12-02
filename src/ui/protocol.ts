@@ -34,7 +34,7 @@ export const PROTOCOL_ACTION = 'locally-save';
 const PARAM_BUNDLE = 'bundle';
 
 /**
- * 把协议里带过来的路径收拾干净。
+ * 把协议里带过来的路径整理好。
  *
  * 两种情况都要认：
  * - 我们自己生成的链接是 URL 编码过的；

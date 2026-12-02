@@ -1,7 +1,7 @@
 /**
  * 让出一次事件循环（**宏任务**，不是微任务）。
  *
- * 为什么需要：一轮同步 / 一次应用要连续处理几百上千个文件，虽然每一步都是 `await`
+ * 需要的原因：一轮同步 / 一次应用要连续处理几百上千个文件，虽然每一步都是 `await`
  * 文件操作（不阻塞线程），但一堆 promise 回调集中在一起，把渲染帧占满 ——
  * 用户看到的就是"界面卡住了、点什么都没反应"。插一个 `setTimeout(0)` 是让浏览器
  * 真正拿到一次重绘机会最省事的办法。
@@ -17,7 +17,7 @@ export function yieldToUi(): Promise<void> {
 			win.setTimeout(() => resolve(), 0);
 			return;
 		}
-		// 没有窗口环境（测试跑在 Node 里）：setImmediate 同样是"让到宏任务队列末尾"
+		// 没有窗口环境（测试在 Node 中运行）：setImmediate 同样是"让到宏任务队列末尾"
 		setImmediate(() => resolve());
 	});
 }

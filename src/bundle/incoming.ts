@@ -11,7 +11,7 @@ import type { IncomingRecord, PluginState } from '../sync/state';
 /**
  * 失败的包**自动重试几次**（用户拍板的"持续协同，没问题就别让人管"）。
  *
- * 为什么不只靠手动的「立即同步」：包失败往往是一时的（包还没复制完、对面正在重写、
+ * 不只靠手动的「立即同步」的原因：包失败往往是一时的（包还没复制完、对面正在重写、
  * 完整备份临时不在），而记录成 `failed` 之后自动节拍就不再挑它 —— 用户不点，
  * 两边就永远差一截，而且**没有第二个人知道为什么**（283 就是这么卡住的）。
  *
@@ -53,12 +53,12 @@ export function hasNewerSameGenerationSibling(
 /**
  * 「收到的包」—— **自动应用**那一步要用的挑选与判断。
  *
- * 为什么要有这个功能：删除「同步到本地副本」之后，接收端只剩手动一条路
+ * 需要有这个功能：删除「同步到本地副本」之后，接收端只剩手动一条路
  * （打开 Obsidian → 选包 → 看报告 → 应用）。文件搬过来了却没人点，两边就不一致 ——
  * 这是包通道唯一的"手感缺口"。补法如下：
  *
- * **每 30 秒看一眼同步包文件夹，按「方向」决定怎么处理**（策略见 `IncomingPolicy`）：
- * - 默认（没开 git、或 direction 都不是）＝只认**更新包 / 差分更新包**、只做不会动到本地已有东西的：
+ * **每 30 秒检查一次同步包文件夹，按「方向」决定处理**（策略见 `IncomingPolicy`）的做法：
+ * - 默认（没开 git、或 direction 都不是）＝只处理**更新包 / 差分更新包**、只做不会动到本地已有东西的：
  *   要删文件 / 删空目录 / 覆盖本地改动 / 会产生冲突副本 → 一律不动手，只提示一句；
  * - **仅拉**（`download`，只收不发）＝跟对面保持一致：完整备份也收，会删 / 覆盖的也照做，
  *   本机改动进回收目录（`apply.strictness = 'mirror'` ＋ `alignToPeer`）—— 调用方开 `force`；
@@ -81,7 +81,7 @@ export interface IncomingCandidate {
 /** `pickIncoming` 的选项 */
 export interface PickIncomingOptions {
 	/**
-	 * 把上次停在「要人看一眼 / 失败了」的包**重新挑出来**（`needs-review` / `failed`）。
+	 * 把上次停在「要人检查一次 / 失败了」的包**重新挑出来**（`needs-review` / `failed`）。
 	 *
 	 * 谁开：**手动的「立即同步」**。用户明确点了同步，就该再试一次 —— 不然一个被拦下的包
 	 * 会永远躺在那里：两台机器的代数差着一截（用户报的 108 / 109），点同步却只说"已经最新"。
@@ -98,7 +98,7 @@ export interface PickIncomingOptions {
  * 跳过的四种：
  * - 头部读不出来（不是我们的包 / 传坏了）：界面里列得出来，但自动这条路不碰它；
  * - 我自己的导出 / 已经应用过的（`bundleLog` 里记着的）；
- * - 源头就是我这台机器（`source.copyId` 相同）—— 就算日志被裁掉了也认得出来；
+ * - 源头就是我这台机器（`source.copyId` 相同）—— 就算日志被裁掉了也识别得出来；
  * - 已经决定过的（`state.incoming` 里有记录）—— 只有 `retryBlocked` 时放行那两类
  *   "还没做完"的（`needs-review` / `failed`）。
  *
@@ -163,7 +163,7 @@ export function unappliedIncoming(bundles: ManagedBundle[], state: PluginState):
 	return out;
 }
 
-/** 看一眼同步包文件夹里有没有"给我的新包" */
+/** 检查一次同步包文件夹里有没有"给我的新包" */
 export async function listIncoming(baseDir: string, stateFile: string): Promise<IncomingCandidate[]> {
 	const state = await loadState(stateFile);
 	return pickIncoming(await listBundles(baseDir), state);
@@ -295,7 +295,7 @@ export async function handleIncoming(
 				candidate.bundle.header,
 			);
 			if (newer) {
-				// 排障要能回答「为什么这份没吃」：把同版本里谁更新记下来
+				// 排障要能回答「这份没吃」的原因：把同版本里谁更新记下来
 				debugEvent('incoming.skip', {
 					file: name,
 					bundleId: candidate.bundleId,
@@ -505,7 +505,7 @@ async function rememberDecision(
 	}
 }
 
-/** 一次"看一眼收到的包"的结果：给界面报账用 */
+/** 一次"检查一次收到的包"的结果：给界面报账用 */
 export interface IncomingSweep {
 	/** 自己接下来了的（起点正好是本机当前使用的那一份完整备份） */
 	applied: {

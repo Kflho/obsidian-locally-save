@@ -23,7 +23,7 @@ import type { FieldSection } from './types';
 /**
  * 「Git 远程」一页：把同步包文件夹接到一个 git 仓库。
  *
- * 这一页的说明写短：原理、为什么要私有仓库、完整备份为什么不推，都在 README / 看说明里
+ * 这一页的说明写短：原理、需要私有仓库、完整备份为什么不推，都在 README / 看说明里
  * （用户提过"界面解释太啰嗦"）。这里只留"填什么、点哪个"。
  */
 export const GIT_SECTION: FieldSection = {

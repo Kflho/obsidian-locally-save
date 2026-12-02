@@ -9,7 +9,7 @@ import type { FileRecord, Inventory } from './types';
 /**
  * 磁盘访问层：同步引擎里**唯一**碰 node:fs 的地方。
  *
- * 为什么不走 Obsidian 的 vault API：同步目标是仓库之外的文件夹，vault API 出不了库；
+ * 不走 Obsidian 的 vault API的原因：同步目标是仓库之外的文件夹，vault API 出不了库；
  * 而且 fs.copyFile 走的是系统调用，几百 MB 也是一两秒的事 —— 这正是本插件存在的理由
  * （对比 Remotely Save 使用网络的耗时）。代价是只能桌面端用，见 manifest 的 isDesktopOnly。
  */
@@ -24,7 +24,7 @@ export interface ScanOptions {
 /**
  * 回收目录里专门放"冲突输的那一份"的子文件夹。
  *
- * 为什么不留在原地：留在仓库里的冲突副本会**跟着同步传到对面去**，两边各滚一份、越滚越多。
+ * 不留在原地的原因：留在仓库里的冲突副本会**跟着同步传到对面去**，两边各滚一份、越滚越多。
  * 移到回收目录之后它天然不参与同步（`.trash` / `.lsave` 本来就被排除），
  * 而且照样能恢复。
  */
@@ -110,7 +110,7 @@ export async function removeEmptyDir(absPath: string): Promise<boolean> {
 }
 
 /**
- * 把一批路径**删空之后剩下的空目录**收拾掉。
+ * 把一批路径**删空之后剩下的空目录**处理掉。
  *
  * 传进来的是刚被删掉 / 移走的路径：顺着它们的父目录往上走，能删就删
  * （`rmdir` 对非空目录会失败，所以只会删真空的，绝不会碰有内容的目录），

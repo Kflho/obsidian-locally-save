@@ -16,7 +16,7 @@ import { openPeerStatus } from '../ui/status';
 /**
  * 注册一条命令，并**记一笔"到底跑没跑"**（0.15.9）。
  *
- * 为什么：用户报过「REST 调 sync-now 返回 204，但什么都没发生」—— 分不清是命令没注册、
+ * 原因：用户报告过「REST 调 sync-now 返回 204，但什么都没发生」—— 分不清是命令没注册、
  * 回调没进来、还是进来后早退了。命令一旦进来先写 `command.run`，抛错写 `command.error`，
  * 加上 `main.onload` 那条 `plugin.loaded`，三笔日志就能把这类"静默空转"定位到具体一步。
  */

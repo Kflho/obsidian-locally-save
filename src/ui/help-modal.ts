@@ -2,7 +2,7 @@ import { Modal } from 'obsidian';
 import { setupModal } from './modal-layout';
 
 /**
- * 「同步包怎么用」说明窗口：插件自带的使用手册。
+ * 「同步包用」说明窗口的做法：插件自带的使用手册。
  *
  * 写法要求：
  * - 用科技语体，一句一个动作或结论；

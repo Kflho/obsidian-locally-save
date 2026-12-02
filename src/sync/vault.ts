@@ -19,7 +19,7 @@ export const VAULT_TRASH_DIR = '.trash';
 /**
  * 把「用户写的排除规则」与「运行时才知道的配置目录」合成一份排除清单。
  *
- * 配置目录默认叫 `.obsidian`，但用户可以在别处启动时改名 —— 只认默认值的话，
+ * 配置目录默认叫 `.obsidian`，但用户可以在别处启动时改名 —— 只处理默认值的话，
  * 这类用户的插件与快捷键会被整份打进包里（或者被整份铺到别人的仓库里），那不是他们想要的。
  */
 export function excludePatterns(text: string, configDir?: string): string[] {

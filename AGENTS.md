@@ -17,7 +17,7 @@ Obsidian 插件 **locally-save**（仓库 `Kflho/obsidian-locally-save`，默认
 - 构建链：`src/scripts/esbuild.config.mjs` 把 `src/main.ts` 打进 `bin/exports/main.js`，复制 `manifest.json` 与 `src/styles.css`，再调 `src/scripts/deploy.mjs` 同步到 vault 插件目录（`OBSIDIAN_PLUGIN_DIR` 可覆盖；目录不存在静默跳过）。
 - Node 内置模块两种写法都要 external：`fs` 与 `node:fs`。
 - 设置面板：字段表是单一数据源，1.13+ 声明式与旧版手写 DOM 都由它生成；加设置项只改 `model.ts` + `fields/`。
-- 测试在 `kf-development-project/obsidian-locally-save-test`；`npm test` 在那里跑，`test/run-tests.mjs` 的 `entryPoints` 也登记在测试仓。
+- 测试在 `kf-development-project/obsidian-locally-save-test`；`npm test` 在那个仓库里执行，`test/run-tests.mjs` 的 `entryPoints` 也登记在测试仓。
 - 发版：`version-bump.mjs` 同步 `manifest.json` 与 `versions.json`。
 - 热重载：`.obsidian/plugins/hot-reload/` 监听带 `.hotreload` 或 `.git` 的插件目录；`main.js` / `styles.css` 改动后约 0.75 秒自动禁用再启用。部署目录已放 `.hotreload`，hot-reload 要在已启用社区插件里。
 
@@ -55,7 +55,7 @@ dev/                             本机草稿、日志（不提交到 Git）
 5. **判断变化用大小 + mtime，mtime 容差 2 秒**（FAT/exFAT）。测试时同一秒内改同样长度会被当成没变；换内容长度或拉开时间。
 6. **`.lsave` 容器**：头部先写、偏移量提前算好不回写；尾部是 `[标记][JSON][长度]`；读时先看末尾 4 字节。写读顺序必须一致。
 7. **基准 = 完整备份**：导出更新包不推进基准，也不加“两端同步推进”逻辑。改基准 / 应用 / 导出前先读基准文档第 1、2 节。
-8. **应用规则**：更新包只能往前走；完整备份完全镜像；更新包必须与本机同一基准；三方比对的祖先是我上次跟对方交换到的样子，包自带旧 `base` 不顶掉它。接收按方向分：`upload` 不看接收文件夹、`download` 收到就镜像、`both` 先确认，无人值守时使用 `normal + keep-both`。
+8. **应用规则**：更新包只能往前走；完整备份完全镜像；更新包必须与本机同一基准；三方比对的祖先是我上次跟对方交换到的内容，包自带旧 `base` 不顶掉它。接收按方向分：`upload` 不看接收文件夹、`download` 收到就镜像、`both` 先确认，无人值守时使用 `normal + keep-both`。
 9. **换基准接续**：仍在使用旧完整备份的机器靠 `bundle/rebaseline.ts` 的差分更新包接上；它按严格镜像应用，收下后本机再留一份该基准的完整备份。清理判据：起点已没有任何电脑在用；更新包进回收站，完整备份永远手动。
 10. **命令 ID 与设置字段名是稳定接口**：`sync-now` / `sync-preview` 语义已改但 ID 保留；`upload-to-copy` / `download-from-copy` 暂留指路通知，下一版删。删设置项要守语义不悄悄变、能力不丢，迁移写在 `settingsFrom`。
 11. **`bundleDir` 必填**；留空时导出/应用按钮灰显并提示。三个自动触发字段名不变，语义是自动导出的时机；两个自动导出开关都关时触发了不做事、不报错。

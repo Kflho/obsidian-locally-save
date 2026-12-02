@@ -11,7 +11,7 @@ import type { GitResult } from './run';
  *
  * 1. **独立远程仓库**：文件夹自己就是一个 git 仓库（老办法）。仓库根＝远程仓库根，只放 `.lsave`；
  * 2. **仓库里的子目录**：远程仓库是**另一个仓库**（比如 `kf-personal-data`）下的一个子目录，
- *    由那个仓库带着一起同步。这时插件只认自己那一段 —— 提交、状态、拉取都限定在
+ *    由那个仓库带着一起同步。这时插件只处理自己那一段 —— 提交、状态、拉取都限定在
  *    远程仓库子目录里，**绝不** `git add -A` 整仓、**绝不** rebase / abort 别人没做完的合并。
  *
  * 三条硬规矩（别把用户的库搅坏）：
@@ -41,7 +41,7 @@ export interface ShelfOptions {
 	/**
 	 * **单提交模式**（0.18.3）：每次同步把远端压成"一个无父提交"并强推，本地同样只留一个提交。
 	 *
-	 * 为什么要有它：远程仓库只用于搬运，历史没有用途 —— 每次导出提交一个几 MB 的包，
+	 * 存在的目的：远程仓库只用于搬运，历史没有用途 —— 每次导出提交一个几 MB 的包，
 	 * 攒几天 `.git` 就上 GB，拉包越来越慢。压成单提交之后，仓库只有一个提交，
 	 * 拉取按 tree 差异取回文件，不再 merge / rebase，也就没有冲突。
 	 *
@@ -113,7 +113,7 @@ export function gitRunner(options: ShelfOptions): GitRunner {
 }
 
 /**
- * 看一眼这个文件夹在 git 里是什么身份。**只读**：不 init、不改任何配置。
+ * 检查一次这个文件夹在 git 里是什么身份。**只读**：不 init、不改任何配置。
  *
  * - 不在任何仓库里 → `null`（还没接上）
  * - 仓库根就是它 → 独立远程仓库（`hosted: false`）
@@ -194,7 +194,7 @@ export async function prepareShelf(options: ShelfOptions): Promise<ShelfPrepared
 		 * （那是用户的仓库，里面还有别的文件），所以写在包目录自己的 `.gitattributes` 里 ——
 		 * 它被上面的 `.gitignore` 挡住、不提交，但 git 照样读它。
 		 *
-		 * 为什么必须有：外层仓库常常开着 `core.autocrlf`（本机就是 true），而纯文本的包
+		 * 必须有的原因：外层仓库常常开着 `core.autocrlf`（本机就是 true），而纯文本的包
 		 * 被换行转换改过字节后，接收方校验对不上，只会报「文件可能在传输中损坏了」。
 		 */
 		await ensureInfoFile(path.join(dir, '.gitattributes'), ATTRIBUTES);
@@ -281,7 +281,7 @@ function gitRunnerAt(dir: string, gitPath?: string): GitRunner {
 /**
  * 子目录形态的过滤规则：**写在远程仓库自己的 `.gitignore` 里**，不动外层仓库的配置。
  *
- * 内容和独立远程仓库的 `.git/info/exclude` 一个意思：仓库里只认包与对方状态，
+ * 内容和独立远程仓库的 `.git/info/exclude` 一个意思：仓库里只处理包与对方状态，
  * 完整备份（太大，用户手动搬）与回收站都不提交；`.gitignore` 自己也不提交。
  */
 function hostedIgnoreContent(dir: string, trashDir?: string | null): string {
@@ -373,7 +373,7 @@ async function hasConfig(git: GitRunner, key: string): Promise<boolean> {
 	return result.code === 0 && result.stdout.trim() !== '';
 }
 
-/** 文件内容不一样才写（远程仓库每 30 秒就可能被看一眼，别每次都改 mtime） */
+/** 文件内容不一样才写（远程仓库每 30 秒就可能被检查一次，别每次都改 mtime） */
 async function ensureInfoFile(file: string, content: string): Promise<void> {
 	try {
 		if (fs.readFileSync(file, 'utf8') === content) return;
