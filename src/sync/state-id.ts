@@ -36,7 +36,7 @@ export async function computeStateId(options: {
 	 * 给"内容不在仓库里"的清单算编号用。最典型的是 `export.ts` 的 `parkLocalChangesFor`：
 	 * 那一环送到的是「**新点 ＋ 我的东西**」—— 被对方那份包覆盖的路径上，目标版本用的是**对方那一版**
 	 * （我仓库里现在还是改动前的旧版本），照仓库读会算出一个错的编号，接收方应用完一比就报
-	 * "还差一点"（踩过）。
+	 * "还差一点"（实际出现过）。
 	 */
 	hashes?: ReadonlyMap<string, string>;
 }): Promise<StateIdInfo> {
@@ -55,7 +55,7 @@ export async function computeStateId(options: {
 		if (hash) {
 			// ⚠ 校验值缓存里存的是**截断**过的 16 位（`rememberHash` 的 HASH_KEEP），而现算出来的是完整
 			// 64 位 —— 不统一长度的话，"缓存命中"和"刚算的"会喂进两种不同的行，同一个仓库算两次
-			// 得到两个编号（踩过：应用完不一致，一查是缓存里 16 位、刚算的 64 位）。
+			// 得到两个编号（实际出现过：应用完不一致，一查是缓存里 16 位、刚算的 64 位）。
 			lines.push(`f\0${path}\0${hash.slice(0, HASH_KEEP)}`);
 		} else {
 			unverified++;

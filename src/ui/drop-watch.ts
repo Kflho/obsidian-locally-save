@@ -8,7 +8,7 @@ import { pickBundleFromDrop } from './drop';
  *
  * 两个要注意的地方：
  *
- * 1. **`dragover` 必须 preventDefault**，否则浏览器根本不会派发 `drop` —— 拖放最常见的坑。
+ * 1. **`dragover` 必须 preventDefault**，否则浏览器根本不会派发 `drop` —— 拖放最常见的问题。
  *    代价是整个窗口都变成"可放置"（光标会变），但只是视觉上的，没有副作用。
  * 2. **只拦 `.lsave`**：在**捕获阶段**接 `drop`，认出是自己的包才 `stopPropagation` +
  *    `preventDefault`，别的文件一概放行 —— 不然往笔记里拖图片就废了。
@@ -26,7 +26,7 @@ export function registerBundleDropTarget(plugin: LocallySavePlugin): void {
 		// 不是同步包：什么都不做，交给 Obsidian 自己处理（往笔记里拖图片照旧）
 		if (!path) return;
 
-		// 是我们的包：拦下来，别让 Obsidian 把它当成附件导进仓库
+		// 是我们的包：拦截来，别让 Obsidian 把它当成附件导进仓库
 		event.preventDefault();
 		event.stopPropagation();
 

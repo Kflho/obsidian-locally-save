@@ -470,7 +470,7 @@ class BaselineHealthModal extends Modal {
 	}
 }
 
-/** 命令入口：偶尔需要手动补一次（自动接收那条路已经自动做了） */
+/** 命令入口：偶尔需要手动补一次（自动接收那种方式已经自动做了） */
 export async function baselineCopyAction(plugin: LocallySavePlugin): Promise<void> {
 	if (!plugin.isActive()) return;
 	const dir = defaultBundleDir(plugin);

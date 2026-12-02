@@ -29,7 +29,7 @@ function register(
 	plugin.addCommand({
 		id,
 		name,
-		// 把 promise 交回去：测试/executeCommandById 想 await 才能等到命令真的跑完
+		// 把 promise 交回去：测试/executeCommandById 想 await 才能等到命令真的执行完毕
 		callback: () => {
 			debugEvent('command.run', { id });
 			return (async () => {
@@ -75,7 +75,7 @@ export function registerCommands(plugin: LocallySavePlugin): void {
 	// 换基准之后：还仍使用旧的完整备份的电脑靠这一份差分更新包一次变成新基准
 	register(plugin, 'export-rebaseline-diff', '导出换完整备份的差分更新包…', () =>
 		rebaselineDiffAction(plugin.app, plugin, defaultBundleDir(plugin)));
-	// 应用差分更新包之后本机没有这个基准的包文件：补一份（自动接收那条路已经自动做，这里手动补漏）
+	// 应用差分更新包之后本机没有这个基准的包文件：补一份（自动接收那种方式已经自动做，这里手动补漏）
 	register(plugin, 'copy-baseline-bundle', '导出当前库的完整备份…', () =>
 		baselineCopyAction(plugin));
 	// 换过几次基准之后"到底哪份对得上"：本机基准 / 盘上的完整备份 / 各台电脑报的基准

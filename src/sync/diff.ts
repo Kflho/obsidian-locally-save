@@ -419,7 +419,7 @@ export function summarize(actions: SyncAction[]): Record<ChangeKind, number> {
 export type ChangeKind = 'add' | 'modify' | 'delete' | 'move' | 'conflict';
 
 /**
- * 跑完一轮后重建同步状态：**只记两边已经一致的文件**。
+ * 执行完毕一轮后重建同步状态：**只记两边已经一致的文件**。
  *
  * 这样比"照着计划改状态"稳：中途失败、被别的东西改了、复制到一半断电，
  * 下次同步都会重新看出来，不会留下"以为同步过了"的假记录。
@@ -442,7 +442,7 @@ export function rebuildState(
  *
  * 记"两边都有"而不是"本地有"，是因为基准的用途是回答"它后来是不是被某一侧删了"：
  * 只有两边都见过的目录，少了一侧才说明有人删了它。本地独有的目录记进去，
- * 下次就会被当成"对方删过它"而删掉本地那个 —— 那正是应用同步包时踩过的那个 bug。
+ * 下次就会被当成"对方删过它"而删掉本地那个 —— 那正是应用同步包时实际出现过的那个 bug。
  */
 export function rebuildDirs(local: Inventory, remote: Inventory): string[] {
 	const both: string[] = [];

@@ -59,7 +59,7 @@ export interface PeerState {
 	 *
 	 * 有这一项时，上面那个 `generation` / `stateId` 只是"记录里的号"，**内容并不等于那一代**
 	 * （典型：完整备份镜像有删不掉的目录）。不写出来的话，对面只能看到"它说自己在第 392 版"，
-	 * 于是按 392 去推理 —— 本次 112/392 的排查就是这么被带偏的。
+	 * 于是按 392 去推理 —— 本次 112/392 的排查就是这样偏离的。
 	 */
 	contentDrift?: { expected: string; actual: string; generation?: number | null; at: number };
 	/** 这份状态是什么时候写的 */
@@ -153,7 +153,7 @@ export async function writePeer(
 }
 
 /**
- * 读远程仓库上所有**别人**的状态（自己的跳过；读不出的也跳过 —— 可能是旧版本写的半截文件）。
+ * 读远程仓库上所有**别人**的状态（自己的跳过；读不出的也跳过 —— 可能是旧版本写的一半文件）。
  *
  * 只看 `*.json`，按文件名的 copyId 认人；不信任文件内容里的 copyId 之外的东西，
  * 一律过一遍形状检查。
@@ -176,7 +176,7 @@ export function readPeers(baseDir: string, selfCopyId: string): PeerState[] {
 			const peer = normalizePeer(raw);
 			if (peer) out.push(peer);
 		} catch {
-			// 半截文件 / 不是我们的：跳过
+			// 一半文件 / 不是我们的：跳过
 		}
 	}
 	return out.sort((a, b) => b.at - a.at);
@@ -236,7 +236,7 @@ function normalizePeer(raw: Partial<PeerState> | null): PeerState | null {
  */
 export type PeerMatch = 'same' | 'different' | 'stale' | 'unknown';
 
-/** 我这边动过之后，对方至少隔这么久没上报才算"还没报新状态"（避开同一次同步的先后顺序） */
+/** 我这边动过之后，对方至少间隔这么久没有上报才算"还没报新状态"（避开同一次同步的先后顺序） */
 const STALE_GRACE_MS = 60_000;
 
 export function peerMatch(

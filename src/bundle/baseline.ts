@@ -9,7 +9,7 @@ import type { FileRecord } from '../sync/types';
  * 一个道理）。可原来判断"我们是不是以同一份基准为准"**只看版本号**，而版本号有两个问题：
  * 1. 它只说"内容走到第几版"，说不出"我们是从哪一份完整备份分出来的"——两台各自立过基准时，
  *    A 的"第 4 版"和 B 的"第 4 版"可以根本不是同一个东西；
- * 2. 内容不一致时看不出来 —— 版本可能"看着够"，基准其实不是同一份。
+ * 2. 内容不一致时看不出来 —— 版本可能"看着够"，基准不是同一份。
  * 结果就是用户说的"不确定更新状态"：工具自己都说不清两边是不是同一条线上的。
  *
  * 校验值 = 清单（路径 + 大小 + 修改时间）排序后取 sha256 前 16 位：
@@ -46,7 +46,7 @@ export function baselineOfFullBundle(entries: Iterable<BundleEntry>): string {
 	return listingHash(entries);
 }
 
-/** 这个包说它基于哪一份基准：完整备份＝它自己；更新包＝头部里那个字段（旧包没有 → null） */
+/** 这个包的基准来源：完整备份＝它自己；更新包＝头部里那个字段（旧包没有 → null） */
 export function baselineOfBundle(header: BundleHeader): string | null {
 	if (header.mode === 'full') return header.baselineHash ?? baselineOfFullBundle(header.entries);
 	return header.baselineHash ?? null;

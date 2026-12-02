@@ -27,7 +27,7 @@ export const PROTOCOL_ACTION = 'locally-save';
  * Obsidian 对 URI 里的 `path` 有特殊处理（见官方文档 Obsidian URI）：
  * "path 会覆盖 vault 与 file，并让应用去**搜索哪个 vault 包含这个路径**"。
  * 我们的包在仓库外面、不属于任何 vault，于是 Obsidian 找不到 vault，
- * 直接弹 **"Unable to find a vault for the URL"**，压根到不了插件（这个坑踩过）。
+ * 直接弹 **"Unable to find a vault for the URL"**，压根到不了插件（实际出现过这个问题）。
  *
  * 所以用自定义参数名 `bundle`，并且额外带一个 `vault` 说明交给哪个 vault。
  */

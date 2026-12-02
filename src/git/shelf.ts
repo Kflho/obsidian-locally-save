@@ -14,8 +14,8 @@ import type { GitResult } from './run';
  *    由那个仓库带着一起同步。这时插件只处理自己那一段 —— 提交、状态、拉取都限定在
  *    远程仓库子目录里，**绝不** `git add -A` 整仓、**绝不** rebase / abort 别人没做完的合并。
  *
- * 三条硬规矩（别把用户的库搅坏）：
- * - **不在别人的仓库里 init**：远程仓库落在已有仓库里就用"子目录"那套，不写 `.git`；
+ * 三条硬规矩（别把用户的库破坏）：
+ * - **不在别人的仓库里 init**：远程仓库位于已有仓库里就用"子目录"那套，不写 `.git`；
  * - **不悄悄改远程地址**：远程里躺着的是整库内容，改错地址等于把笔记发到别处去；
  * - **只碰自己那一段**：过滤规则写在远程仓库自己的 `.gitignore` 里，不动外层的
  *   `.git/info/exclude`（那是仓库级配置，会连别人的文件一起藏起来）。
@@ -28,7 +28,7 @@ export interface ShelfOptions {
 	remote: string;
 	/** 分支名（独立远程仓库用它；子目录形态跟着外层仓库当前的分支走） */
 	branch: string;
-	/** 回收站目录（落在远程仓库里面时必须排除；在外面传 null） */
+	/** 回收站目录（位于远程仓库里面时必须排除；在外面传 null） */
 	trashDir?: string | null;
 	/** git 程序路径；留空 ＝ 从 PATH 里找 */
 	gitPath?: string;
@@ -42,7 +42,7 @@ export interface ShelfOptions {
 	 * **单提交模式**（0.18.3）：每次同步把远端压成"一个无父提交"并强推，本地同样只留一个提交。
 	 *
 	 * 存在的目的：远程仓库只用于搬运，历史没有用途 —— 每次导出提交一个几 MB 的包，
-	 * 攒几天 `.git` 就上 GB，拉包越来越慢。压成单提交之后，仓库只有一个提交，
+	 * 积累几天 `.git` 就到 GB 级，拉包越来越慢。压成单提交之后，仓库只有一个提交，
 	 * 拉取按 tree 差异取回文件，不再 merge / rebase，也就没有冲突。
 	 *
 	 * **只对独立仓库生效**：同步包文件夹放在别人的仓库里（子目录形态）时忽略这个开关 ——
@@ -75,7 +75,7 @@ export interface ShelfLayout {
 	branch: string;
 }
 
-/** 远程仓库落在另一个 git 仓库里、但那个 `.git` 就是它自己那种怪情况：拒绝 */
+/** 远程仓库位于另一个 git 仓库里、但那个 `.git` 就是它自己那种怪情况：拒绝 */
 export class ShelfNestedError extends Error {
 	readonly outer: string;
 
@@ -171,7 +171,7 @@ export interface ShelfPrepared {
  * - 不在仓库里、也没有 `.git` → 建一个独立仓库（老办法）；
  * - 有 `.git` 但仓库根不是它 → 拒绝（说不清提交到哪儿去）。
  *
- * **只有第一次**才写 config（每次同步都写会白起一堆进程），
+ * **只有第一次**才写 config（每次同步都写会白起一批进程），
  * 但远程仓库自己的过滤规则每次都核对一遍内容（用户手改过也能纠正回来）。
  */
 export async function prepareShelf(options: ShelfOptions): Promise<ShelfPrepared> {
@@ -321,7 +321,7 @@ async function ensureIgnoreFile(dir: string, trashDir?: string | null): Promise<
  *   （不然子目录里的 `!*.lsave` 根本轮不到）；
  * - `!*.lsave` 放行任意层级的包（`changes/`、根目录里的老包都算）；
  * - `/full/` 再把完整备份整个挡掉 —— 它太大，按用户的决定**不推**，由用户手动搬；
- * - 回收站如果落在远程仓库里面，也挡掉（`git add -A` 会把它一起扫进去，实测过）。
+ * - 回收站如果位于远程仓库里面，也挡掉（`git add -A` 会把它一起扫进去，实测过）。
  */
 function excludeContent(dir: string, trashDir?: string | null): string {
 	const lines = [

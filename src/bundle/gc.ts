@@ -35,7 +35,7 @@ import type { PeerState } from '../git/peers';
  *
  * 什么时候跑：`main.runTick` 每一拍在 git 推送和拉取**之前**看一遍（30 秒一次，读几个包头部，
  * 不扫仓库）。所以"最后一台机器跟上来"之后最多 30 秒，那份老包就从所有地方消失。
- * 导出时同时清（`removeSupersededChanges`）那条路照旧保留：它多一道"内容被新包完全覆盖"的判据。
+ * 导出时同时清（`removeSupersededChanges`）那种方式照旧保留：它多一道"内容被新包完全覆盖"的判据。
  */
 
 export interface GcDrop {

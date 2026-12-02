@@ -13,7 +13,7 @@ import type { IncomingRecord, PluginState } from '../sync/state';
  *
  * 不只靠手动的「立即同步」的原因：包失败往往是一时的（包还没复制完、对面正在重写、
  * 完整备份临时不在），而记录成 `failed` 之后自动节拍就不再挑它 —— 用户不点，
- * 两边就永远差一截，而且**没有第二个人知道为什么**（283 就是这么卡住的）。
+ * 两边就永远差一截，而且**没有第二个人知道为什么**（283 就是这样被阻塞的）。
  *
  * 边界（别改成无限重试）：
  * - 最多 `MAX_FAILED_ATTEMPTS` 次，再多就是确定性失败，重试只会刷屏；
@@ -83,7 +83,7 @@ export interface PickIncomingOptions {
 	/**
 	 * 把上次停在「要人检查一次 / 失败了」的包**重新挑出来**（`needs-review` / `failed`）。
 	 *
-	 * 谁开：**手动的「立即同步」**。用户明确点了同步，就该再试一次 —— 不然一个被拦下的包
+	 * 谁开：**手动的「立即同步」**。用户明确点了同步，就该再试一次 —— 不然一个被拦截的包
 	 * 会永远躺在那里：两台机器的代数差着一截（用户报的 108 / 109），点同步却只说"已经最新"。
 	 * 自动节拍（每 30 秒）不开：那会每半分钟弹一次同一句。
 	 *
@@ -93,10 +93,10 @@ export interface PickIncomingOptions {
 }
 
 /**
- * 挑出**还没处理过**的包（新的排前面 —— `listBundles` 就是这么排的）。
+ * 挑出**还没处理过**的包（新的排前面 —— `listBundles` 按同样的顺序排列）。
  *
  * 跳过的四种：
- * - 头部读不出来（不是我们的包 / 传坏了）：界面里列得出来，但自动这条路不碰它；
+ * - 头部读不出来（不是我们的包 / 传坏了）：界面里列得出来，但自动这种方式不碰它；
  * - 我自己的导出 / 已经应用过的（`bundleLog` 里记着的）；
  * - 源头就是我这台机器（`source.copyId` 相同）—— 就算日志被裁掉了也识别得出来；
  * - 已经决定过的（`state.incoming` 里有记录）—— 只有 `retryBlocked` 时放行那两类
@@ -228,7 +228,7 @@ export interface IncomingPolicy {
 /**
  * 处理一个包：算一遍 → 安全就自己应用，不安全就只报一句。
  *
- * 「不安全」只对**没人问过**的那条路成立：默认策略里会删 / 会覆盖的包只记 `needs-review`
+ * 「不安全」只对**没人问过**的那种方式成立：默认策略里会删 / 会覆盖的包只记 `needs-review`
  * （老的安全边界，一个字都不能松）。**问过并确认了**（`policy.confirm` 返回 true）就照做 ——
  * 用户已经看过"会删几个、覆盖几个"那份账，再拦一次等于让他白点（见 `handleIncoming` 里那段）。
  *
@@ -273,7 +273,7 @@ export async function handleIncoming(
 		 *
 		 * 镜像档下结果是确定的 ＝ 包里那一点，写入校验值正好等于头部报的那个。
 		 * 代价：本机被覆盖 / 多出来的文件进回收目录（严格档必然备份），可以恢复；
-		 * 「双向」方向仍会先问一句（`policy.confirm`），只有开了无人值守那条路才直接落。
+		 * 「双向」方向仍会先问一句（`policy.confirm`），只有开了无人值守那种方式才直接落。
 		 */
 		if (candidate.bundle.header?.targetFullBundle === true && applyOptions.strictness !== 'mirror') {
 			applyOptions = { ...applyOptions, strictness: 'mirror' };
@@ -623,7 +623,7 @@ export async function sweepIncoming(
 				pending: outcome.pending,
 				...(outcome.recovered ? { recovered: true } : {}),
 			});
-			// 差分更新包会把基准推到它终点那份完整备份上；更新包不动基准（那就接着挑别的源头）
+			// 差分更新包会把基准推到它终点那份完整备份上；更新包不改变基准（那就接着挑别的源头）
 			cursor = (await loadState(stateFile)).bundle?.fullHash ?? cursor;
 			continue;
 		}

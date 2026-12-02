@@ -67,7 +67,7 @@ export function peerOfState(peer: PeerState): RebaselinePeer {
 }
 
 /**
- * 一台电脑当前处在哪一档：
+ * 一台电脑当前的档位：
  * - `ready`：能导 —— 那台电脑使用的旧完整备份在本机，终点是本机当前使用的这份；
  * - `exists`：`changes/` 里已经有一份同样的差分更新包了（不会重复生成）；
  * - `same`：它已经以我这份为基准了（不用做什么）；
@@ -98,7 +98,7 @@ export interface RebaselineDiffTask {
 	source: BundleAnchor | null;
 	/** 已经存在的那一份差分更新包的文件名 */
 	existing: string | null;
-	/** 这一份大概要搬多少字节（只装两边不一样的那些文件） */
+	/** 这一份需要搬多少字节（估算）（只装两边不一样的那些文件） */
 	estimateBytes: number;
 }
 
@@ -160,7 +160,7 @@ export function peerLabel(peer: RebaselinePeer): string {
 }
 
 /**
- * 算清楚「每台电脑还差哪一份差分更新包」（**只读**：扫包目录 + 读状态，不写一个字节）。
+ * 算清每台电脑缺少的差分更新包（**只读**：扫包目录 + 读状态，不写一个字节）。
  *
  * `maxBytes` 默认 `REBASELINE_MAX_BYTES`（测试会传一个小值来验证"太大就不生成"这条）。
  */
@@ -341,7 +341,7 @@ function mb(bytes: number): string {
  * 另一份完整备份，可我手里只有那份更新包，`state.bundle.fullFile` 只能是空的
  * （`apply.ts` 里那段：拿更新包的文件名冒充完整备份会让"恢复本机误改"去找错东西）。
  *
- * 后果（不是致命的，但都能踩到）：`findBaselineBundle` 按名字找不到 → 「恢复本机误改」/
+ * 后果（不是致命的，但都能遇到）：`findBaselineBundle` 按名字找不到 → 「恢复本机误改」/
  * 「强制回退到基准再应用」只能报"把那份包放回来"；给第三台机器导差分更新包时，
  * 终点那份完整备份不在本机也做不出来。补一份就全好了，而且**两边各持一份同一份基准**，
  * 谁缺了都能从对方那儿再要一次。

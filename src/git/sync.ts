@@ -18,7 +18,7 @@ import { formatStamp } from '../utils/format';
  * - 谁用哪一份基准上、这个包能不能收，仍然由包头部说了算（`bundle/` 那套），
  *   这里一行都不碰那些判断；
  * - 合并永远只发生在"新增一个整文件 / 删掉一个整文件"上 ——
- *   包的文件名带随机位、内容写下就不改，所以两台机器同时操作也不会撞车。
+ *   包的文件名带随机位、内容写下就不改，所以两台机器同时操作也不会冲突。
  *
  * 顺序不能换：**先提交再拉**。倒过来的话，本地刚写出来、还没提交的包会让 rebase 拒绝开工；
  * 而先提交的那一笔要是推送失败，下一次同步会原样再试（提交本身不联网，失败了也不丢东西）。
@@ -113,7 +113,7 @@ export async function syncShelf(options: ShelfOptions): Promise<GitSyncReport> {
 	 *
 	 * 取在提交之后的原因：本机刚写进包目录的东西（导出的包、回收站备份、"应用前先把改动存下来"
 	 * 那一份）不算法"从远程拉到"；把它们算进去，界面上就会说一句
-	 * 「已从 Git 远程接收 1 个同步包」—— 而远程那边其实没有本机的包（用户报的现场：
+	 * 「已从 Git 远程接收 1 个同步包」—— 而远程那边没有本机的包（用户报的现场：
 	 * 一台"没有更新包"，另一台却一直提示"收到你们的更新包"）。
 	 */
 	const baseHead = (await git(['rev-parse', '--verify', '--quiet', 'HEAD'])).stdout.trim() || null;
@@ -183,7 +183,7 @@ export async function pushWithRetry(
 		if (fetch.code !== 0) break; // 连不上：重试没意义，把原始失败报出去
 		await mergeFetched(git, layout ?? null);
 		const after = await remoteTip(git, branch);
-		if (after === before) break; // 远程没往前走：再推也是一样的结果
+		if (after === before) break; // 远程没更新到更大的版本：再推也是一样的结果
 		push = await pushOnce(git, branch);
 		if (push.code === 0) return true;
 	}
@@ -320,14 +320,14 @@ export async function refreshShelf(options: ShelfOptions): Promise<ShelfRefreshR
  * 子目录远程仓库刷新前的闸门：**只同意丢掉"远程仓库那一段"的本地提交/改动**。
  *
  * 外层是用户的仓库（可能还有别的项目在里面），`reset --hard` 会把整棵工作树对齐远程 ——
- * 只要有一笔提交或一处改动落在远程仓库之外，就不能替用户决定（报错，让他自己处理）。
+ * 只要有一笔提交或一处改动位于远程仓库之外，就不能替用户决定（报错，让他自己处理）。
  */
 /**
  * 闸门之一：**远程仓库之外不许有未提交的改动**（合并 / rebase 都要一棵能动的树）。
  *
  * 只看工作区与暂存区（`git diff HEAD`），**不看已提交的历史** —— 已提交的东西 rebase 会接着演，
  * 冲突就 abort，用户不会丢活；把它也算成"越界"会让正常分叉永远同步不过去（0.16.8 改的）。
- * `-z` 出原样路径：带中文的包名默认会被 git 加引号转义，拿 `startsWith` 比会误判（0.16.6 踩过）。
+ * `-z` 出原样路径：带中文的包名默认会被 git 加引号转义，拿 `startsWith` 比会误判（0.16.6 实际出现过）。
  */
 async function assertCleanOutsideShelf(git: GitRunner, layout: ShelfLayout): Promise<void> {
 	const prefix = layout.rel === '' ? '' : `${layout.rel}/`;

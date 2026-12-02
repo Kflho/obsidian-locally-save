@@ -222,7 +222,7 @@ export class LocallySaveSettingTab extends PluginSettingTab {
 	 *
 	 * 用 `render` 而不是 `action`：声明式的 action 行是固定样式的"整行可点"，
 	 * 而我们要的是明确写着「导出同步包…」的按钮 —— render 拿到的 `Setting`
-	 * 跟旧版 DOM 那条路用的是同一个类，两边画出来一模一样。
+	 * 跟旧版 DOM 那种方式用的是同一个类，两边画出来一模一样。
 	 */
 	private buildAction(action: ActionSpec): SettingDefinitionItem {
 		const settings = () => this.plugin.settings;

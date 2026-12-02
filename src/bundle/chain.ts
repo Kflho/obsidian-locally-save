@@ -60,7 +60,7 @@ export interface ChainPlan {
 	steps: ChainNode[];
 	/** 链末那一代（接完之后本机的版本） */
 	endGeneration: number;
-	/** 链末那份完整备份（基准要切到它）；链末是更新包时为 null（那种情况另说） */
+	/** 链末那份完整备份（基准要切换到它）；链末是更新包时为 null（那种情况另说） */
 	endFull: ChainNode | null;
 	/** 无法应用的原因（能接时是 null）：缺哪一份完整备份、本机没有基准、选中包不在链上… */
 	problem: string | null;
@@ -106,7 +106,7 @@ export async function planChain(
 
 	/** 校验值 → 节点（同校验值只留最新那一份）：完整备份用它自己的校验值认，更新包用它变成的那一点认 */
 	const byHash = new Map<string, ChainNode>();
-	/** 校验值 → **完整备份**：链末正好落在一份完整备份上时，那一点可以当成一份新基准来用 */
+	/** 校验值 → **完整备份**：链末正好位于一份完整备份上时，那一点可以当成一份新基准来用 */
 	const fullByHash = new Map<string, ChainNode>();
 	for (const item of nodes) {
 		const keys = item.mode === 'full' ? [item.baseline, item.target] : [item.target];
@@ -126,7 +126,7 @@ export async function planChain(
 	if (sameLineage.length === 0) return emptyPlan('这个文件夹里没有跟我同一分支的包（先把对方的包复制进来）');
 	if (mine === null) return emptyPlan('本机还没有基准（没导过、也没应用过完整备份）：先应用一份完整备份，之后才谈得上串联');
 
-	// 本机仍使用链的哪一点：一份完整备份（它就是那一点），或者"变成这一点"的那个包
+	// 本机仍使用的链上位置：一份完整备份（它就是那一点），或者"变成这一点"的那个包
 	const arrive = nodes.find(item => item.mode === 'changes' && item.target === mine) ?? null;
 	const startNode = byHash.get(mine) ?? null;
 	if (!arrive && !startNode) {
@@ -148,7 +148,7 @@ export async function planChain(
 				&& item.target !== null
 				&& !used.has(item.file))
 			.sort((a, b) => b.generation - a.generation)[0];
-		// 防环：版本必须往前走
+		// 防环：版本必须递增
 		if (!next || next.generation <= generation) break;
 		steps.push(next);
 		used.add(next.file);
@@ -254,7 +254,7 @@ export interface ChainOutcome {
 /**
  * 真去串联：**先算后做**由调用方保证（先用 `planChain` 出报告，用户确认后才调这里）。
  *
- * 顺序（每一步失败都能停下来说清，不会留下半截状态）：
+ * 顺序（每一步失败都能停下来说清，不会留下一半状态）：
  * 1. 把"本机相对旧基准的改动"连同字节一起**先存到临时目录**（不依赖原来那份包还在不在）；
  * 2. 按顺序应用链上的包（完整备份镜像、更新包只动点名的）；
  * 3. 把存下的改动放回仓库 —— 这一版是本机的版本，链末也改过就按"本机赢"（如实报数）。

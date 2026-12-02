@@ -35,8 +35,8 @@ export interface BundleBaseline {
 	 * **本机当前使用的这一份完整备份**长什么样（清单）。
 	 *
 	 * **只有完整备份才算基准**（0.14，用户拍板，见 `bin/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
-	 * 导出 / 应用一份完整备份、或者应用一份"送到另一份完整备份"的差分更新包，这个点才往前走。
-	 * 导出 / 应用**更新包不动它** —— 更新包永远是"从这份完整备份到最新状态"的累积差量。
+	 * 导出 / 应用一份完整备份、或者应用一份"送到另一份完整备份"的差分更新包，这个点才更新。
+	 * 导出 / 应用**更新包不改变它** —— 更新包永远是"从这份完整备份到最新状态"的累积差量。
 	 *
 	 * 用途有两个：
 	 * 1. **两边对表**：导更新包时头部带上它的校验值（`fullHash`），对方以同一份完整备份为基准才收得下；
@@ -237,7 +237,7 @@ export interface PluginState {
 	 */
 	stateId: StateIdRecord | null;
 	/**
-	 * **处理过的"收到的包"**（自动应用那条路走的账）。
+	 * **处理过的"收到的包"**（自动应用那种方式走的账）。
 	 *
 	 * 需要有：不记的话，同一个包每隔 30 秒就会被重新检查一次 —— 已经应用过的还好
 	 * （`bundleLog` 里有记录），**用户看过、决定先不应用的那些**会一直弹提示。
@@ -249,8 +249,8 @@ export interface PluginState {
 	 *
 	 * 什么时候记：完整备份镜像 / 严格镜像本该变成包那一版，结果有写失败的、有删不掉的目录
 	 * （`stateIdCompare !== 'match'`）。**不记的话对外只剩一句"我在第 N 版"** ——
-	 * 用户那台机器就报过"第 392 版"，而内容是第 112 版的，连对表文件都这么写，
-	 * 对面的人与 agent 全被带偏（本次 112/392 排查就是这么绕远的）。
+	 * 用户那台机器就报过"第 392 版"，而内容是第 112 版的，连对表文件都这样写，
+	 * 对面的人与 agent 全被带偏（本次 112/392 排查就是这样偏离的）。
 	 *
 	 * 下一次干净写入会自动清掉（`apply.ts` 里那句 `state.applyDrift = null`）。
 	 */
@@ -267,7 +267,7 @@ export interface PluginState {
 	git: GitSyncRecord | null;
 }
 
-/** 「这个包我处理过了」的一笔记录（自动应用那条路用） */
+/** 「这个包我处理过了」的一笔记录（自动应用那种方式用） */
 export interface IncomingRecord {
 	/** 包 ID */
 	id: string;
@@ -288,7 +288,7 @@ export interface IncomingRecord {
 /** `state.incoming` 最多留几笔 */
 export const INCOMING_LIMIT = 30;
 
-/** 记一笔"这个包处理过了"（自动应用那条路唯一需要写状态的地方） */
+/** 记一笔"这个包处理过了"（自动应用那种方式唯一需要写状态的地方） */
 export function rememberIncoming(state: PluginState, record: IncomingRecord): void {
 	const list = Array.isArray(state.incoming) ? state.incoming : [];
 	list.push(record);
@@ -355,7 +355,7 @@ export function emptyState(): PluginState {
 	};
 }
 
-/** 状态文件里的内容校验值：字段类型不对（手改过、半截写入）就当没有，别让界面显示个假的 */
+/** 状态文件里的内容校验值：字段类型不对（手改过、一半写入）就当没有，别让界面显示个假的 */
 function normalizeStateId(raw: StateIdRecord | null | undefined): StateIdRecord | null {
 	if (!raw || typeof raw.id !== 'string' || !raw.id) return null;
 	return {

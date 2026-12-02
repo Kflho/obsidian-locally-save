@@ -17,7 +17,7 @@ import { YIELD_EVERY, yieldToUi } from '../utils/async';
  * 不用扫描整个文件（包可能几百 MB）。写的时候顺序必须一致。
  * 设计取舍：
  * - **不用 zip**：Node 没有内置 zip 写入，而 tar/gzip 要额外实现；负载本来就是
- *   一堆文件原样拼起来，自己定个格式反而更简单，也方便"只读某一个文件"（见 readEntry）；
+ *   一批文件原样拼起来，自己定个格式反而更简单，也方便"只读某一个文件"（见 readEntry）；
  * - **头部先写、偏移量提前算好**：每个文件的大小在扫描时就知道，所以偏移量能一次算完，
  *   不用回头改写头部（回写是断电时最容易把包写坏的写法）；
  * - **负载不压缩**：笔记与附件多半已经是压缩格式（jpg/png/zip），再压一遍白费 CPU，
@@ -141,14 +141,14 @@ export interface BundleHeader {
 	 *
 	 * 有了它，接收方就能一眼看出"这个包要送到的那份完整备份，**正好就是我现在的基准**"——
 	 * 那说明包里点名的东西它全都有，应用它什么都不会改（用户实测遇到过：把"32→36"的包
-	 * 发给一台**已经基准是第 36 版**上的机器，只看到一句"基准不一致"，看不出其实是无需变更）。
+	 * 发给一台**已经基准是第 36 版**上的机器，只看到一句"基准不一致"，看不出是无需变更）。
 	 * 普通更新包（到"最新"）没有终点完整备份，就没有这个字段。
 	 */
 	targetBaselineHash?: string;
 	/**
 	 * **这个包送到的是"另一份完整备份"**（差分更新包）—— 只有这种包的终点才算一个真基准。
 	 *
-	 * 接收方靠它决定**应用完基准往不往前走**（0.14，见 `bin/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
+	 * 接收方靠它决定**应用完基准是否更新**（0.14，见 `bin/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
 	 * - 有这一项：应用完就以终点那份完整备份为基准（`targetBaselineHash` 就是它的校验值）；
 	 * - 没有（更新包，送到的是"最新状态"）：**基准不动** —— 它只是"从这份完整备份往外长出来的一层"。
 	 *
@@ -251,7 +251,7 @@ export type BundleWriteProgress = (done: number, total: number, path: string) =>
  *
  * 逐块搬运（4MB 一块），几百 MB 的仓库也不会把内存吃满。
  * 每个文件搬完都会核对字节数 —— 不一致说明扫描之后文件被改过，
- * 这时**删掉半截的包并报错**，而不是留下一个看似正常的坏包。
+ * 这时**删掉一半的包并报错**，而不是留下一个看似正常的坏包。
  */
 export async function writeBundle(
 	file: string,
@@ -349,7 +349,7 @@ export async function writeBundle(
 
 		return { header: fullHeader, trailer };
 	} catch (error) {
-		// 半截的包比没有包更危险：留着会被当成有效文件去应用
+		// 一半的包比没有包更危险：留着会被当成有效文件去应用
 		await handle.close();
 		await fs.promises.rm(file, { force: true });
 		throw error;
@@ -363,7 +363,7 @@ export async function writeBundle(
  *
  * 实现放在同步版里（`readBundleInfoSync`），这里只是等价的异步外壳：
  * 读的只有**开头几十字节 + 末尾几十字节**，同步读一次的开销可以忽略，
- * 而设置面板那条路（同步渲染，要列出本地有几份完整备份）需要同步版本 ——
+ * 而设置面板那种方式（同步渲染，要列出本地有几份完整备份）需要同步版本 ——
  * 两个版本各写一遍解析最容易走偏（尾部布局的读写顺序错一次就是读不出来），所以只保留一份实现。
  */
 export async function readBundleInfo(file: string): Promise<BundleInfo> {

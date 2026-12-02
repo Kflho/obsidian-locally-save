@@ -54,7 +54,7 @@ export function bundleDirHint(): string {
  * **「仅拉」＝只收不发**（`direction: download`）：自动导出、「立即同步」、回传都不写包。
  *
  * 连"完整备份"也不导的原因：这台机器的职责是跟着对面走，写一份包出来只会在远程仓库上多一份
- * 没人要的东西（而且完整备份很大）。要导就手动点「导出同步包…」——那是用户的明确动作。
+ * 没人要的东西（而且完整备份体积大）。要导就手动点「导出同步包…」——那是用户的明确动作。
  */
 export function isReceiveOnly(settings: PluginSettings): boolean {
 	return settings.gitEnabled && settings.syncDirection === 'download';
@@ -97,7 +97,7 @@ export function receiveOnlySummary(input: {
 	return `${input.label}：${parts.join(' · ')}`;
 }
 
-/** 一轮导出的结果：给「立即同步」拼一句总结用（不弹通知那条路也拿得到） */
+/** 一轮导出的结果：给「立即同步」拼一句总结用（不弹通知那种方式也拿得到） */
 export interface ExportRunResult {
 	text: string;
 	wrote: boolean;
@@ -150,7 +150,7 @@ export async function exportBundlesNow(
 	 * 同步会在包目录里 `git add -A` 并提交，而 `writeBundle` 是直接写最终路径的 ——
 	 * 正好撞上就会把**写到一半的包**提交上去，对面拉下来是个坏包。
 	 * 反过来的方向已经挡着（`syncGitNow` 遇到 `bundleBusy` 会让路），这里把另一个方向补齐；
-	 * 手动导出那条路由弹窗自己挡（`ExportBundleModal`），自动触发这一条等一下再来。
+	 * 手动导出那种方式由弹窗自己挡（`ExportBundleModal`），自动触发这一条等一下再来。
 	 */
 	if (plugin.gitBusy) {
 		plugin.log.debug(`${label}：正在和远程同步，稍后再导出`);
@@ -252,7 +252,7 @@ async function runExport(
 		 * **自动触发（quiet）只在"真需要你动手"时弹**（0.16.14）：
 		 * 完整备份不提交到 Git，得自己复制给对方 —— 这一句必须说；更新包写完会自己推上去，
 		 * 属例行结果，只写状态栏与日志（用户报的"右上角不断显示信息"：
-		 * 每 5 分钟一条"定时同步：已导出更新包"，其实没人需要看）。
+		 * 每 5 分钟一条"定时同步：已导出更新包"，没人需要看）。
 		 */
 		if (!options.silent && (!quiet || result.fullWritten)) {
 			new Notice(shortNotice(label, result.wrote, result.noChanges, result.fullWritten), 5000);
@@ -412,7 +412,7 @@ export async function syncNow(plugin: LocallySavePlugin, label = '立即同步')
 			return;
 		}
 
-		// 拉下来的包交给接收那条路。**手动点了同步**：上次被拦下的包也再试一次，
+		// 拉下来的包交给接收那种方式。**手动点了同步**：上次被拦截的包也再试一次，
 		// 不然它会在 `state.incoming` 里躺到永远，两边代数一直差着（用户报的 108 / 109）
 		plugin.statusBar.showActivity(`${label}：应用…`);
 		const acted = await checkIncomingBundles(plugin, { manual: true });
@@ -690,7 +690,7 @@ function applyOptionsFor(plugin: LocallySavePlugin, file: string): ApplyOptions 
 /**
  * 把"刚合并完的状态"导成更新包（欠账回传，git 方向 `both` 用）。
  *
- * 不能使用 `exportBundlesNow`的原因：那条路第一步就是"自上次导出以来有没有变化"，
+ * 不能使用 `exportBundlesNow`的原因：那种方式第一步就是"自上次导出以来有没有变化"，
  * 应用刚落完盘、状态刚写成合并后的内容 —— 它会判成"没变化"直接返回。
  * 这里直接调引擎：它按"自基准以来变过的文件"挑，合并进来的对方改动也在里面。
  * 失败只记日志：这一轮已经应用成功了，回传下次同步还能补。
@@ -751,7 +751,7 @@ function incomingPolicy(plugin: LocallySavePlugin, direction: SyncDirection): In
 			};
 		}
 		// 免确认但**不镜像**的合并开关已经撤掉：它只是绕过确认框，和"先应用、再导出回传"
-		// 是同一件事，而且计划真要覆盖本地改动时仍会被 `isDestructivePlan` 拦下。
+		// 是同一件事，而且计划真要覆盖本地改动时仍会被 `isDestructivePlan` 拦截。
 		return { confirm: (candidate, plan) => confirmIncomingApply(plugin, candidate, plan) };
 	}
 	return {};
@@ -762,7 +762,7 @@ function incomingPolicy(plugin: LocallySavePlugin, direction: SyncDirection): In
  * "起点已经没人用"和"同组里还有更新的一份"移到回收站（0.18.2）。
  *
  * 放在自动节拍上而不是只在导出时清的原因：**最后一台机器跟上来的时候，没有任何人导出**。
- * 那种情况下老包会永远躺在远程仓库上（用户看到的"仓库越攒越乱"）。放在推送和拉取**之前**，
+ * 那种情况下老包会永远躺在远程仓库上（用户看到的"仓库越积越乱"）。放在推送和拉取**之前**，
  * 清出来的删除就在同一拍被提交、推走，别的终端拉一次也跟着没掉。
  *
  * 边界：没开 git / 没有别的电脑上报 / 正忙 —— 一律不跑（`planBundleGc` 里那三道闸）。
@@ -872,7 +872,7 @@ export async function checkIncomingBundles(
 	/**
 	 * 什么时候看"收到的包"：
 	 * - git 开着时**由方向定**：仅推不看（只发不收）；仅拉 / 双向都看；
-	 * - 没开 git 时退回 `autoApplyIncoming` 那个开关（包目录共享那条路照样能用）。
+	 * - 没开 git 时退回 `autoApplyIncoming` 那个开关（包目录共享那种方式照样能用）。
 	 */
 	const wantsIncoming = direction === null
 		? plugin.settings.autoApplyIncoming
@@ -915,7 +915,7 @@ export async function checkIncomingBundles(
 		 * **应用完之后本机还没有这个基准的包文件**（应用差分更新包就是这种）→ 立刻留一份完整备份
 		 * （0.18.1，用户拍板："接受后也要导出一个完整备份，保证两边完整备份相同，然后才继续更新"）。
 		 *
-		 * 放在这条路上，是因为它同时覆盖**点一次「立即同步」**和**每 30 秒的自动节拍** ——
+		 * 放在这种方式上，是因为它同时覆盖**点一次「立即同步」**和**每 30 秒的自动节拍** ——
 		 * 用户不用再记一步。补之前会核对校验值（`planBaselineCopy`），不一致就不补、只如实说。
 		 * 完整备份不提交到 Git，但它占了本机几百 MB，所以照规矩说一句。
 		 */

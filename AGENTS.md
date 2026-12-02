@@ -50,12 +50,12 @@ dev/                             本机草稿、日志（不提交到 Git）
 
 1. **引擎不 import `obsidian`**：`src/sync/` 与 `src/bundle/` 里没有 `from 'obsidian'`；仓库路径、状态文件、配置目录、日志、进度回调由调用方传入。碰 `node:fs` 的只有 `sync/disk.ts`、`bundle/format.ts`、`bundle/apply.ts`。
 2. **先算后做**：`planBundleApply()` / `planSync()` / `planBundleExport()` 只读；用户看过报告后才 `executeBundlePlan()` / `writeBundle`。
-3. **删除过 base 检查**：本地改过的内容不删；更新包只按 `header.deleted` 的清单删，“没提到”不等于“被删”。删除清单累积在 `state.bundle.ghosts`，每份更新包都点名；换基准或路径重新出现时才清。
+3. **删除过 base 检查**：本地改过的内容不会被删除；更新包只按 `header.deleted` 的清单删，“没提到”不等于“被删”。删除清单累积在 `state.bundle.ghosts`，每份更新包都点名；换基准或路径重新出现时才清。
 4. **三方比对引擎**：`src/sync/diff.ts` 的 `planSync` + `sameRecord` + `dirsContainingFiles`；`apply.ts` 的 `normal` 档借“仅下载”方向 + `directionDecidesConflict: false` 走它。`test/diff.test.ts` 是完整矩阵。
 5. **判断变化用大小 + mtime，mtime 容差 2 秒**（FAT/exFAT）。测试时同一秒内改同样长度会被当成没变；换内容长度或拉开时间。
 6. **`.lsave` 容器**：头部先写、偏移量提前算好不回写；尾部是 `[标记][JSON][长度]`；读时先看末尾 4 字节。写读顺序必须一致。
 7. **基准 = 完整备份**：导出更新包不推进基准，也不加“两端同步推进”逻辑。改基准 / 应用 / 导出前先读基准文档第 1、2 节。
-8. **应用规则**：更新包只能往前走；完整备份完全镜像；更新包必须与本机同一基准；三方比对的祖先是我上次跟对方交换到的内容，包自带旧 `base` 不顶掉它。接收按方向分：`upload` 不看接收文件夹、`download` 收到就镜像、`both` 先确认，无人值守时使用 `normal + keep-both`。
+8. **应用规则**：更新包只能应用到更新的版本；完整备份完全镜像；更新包必须与本机同一基准；三方比对的祖先是我上次跟对方交换到的内容，包自带旧 `base` 不覆盖它。接收行为由同步方向决定：`upload` 不看接收文件夹、`download` 收到就镜像、`both` 先确认，无人值守时使用 `normal + keep-both`。
 9. **换基准接续**：仍在使用旧完整备份的机器靠 `bundle/rebaseline.ts` 的差分更新包接上；它按严格镜像应用，收下后本机再留一份该基准的完整备份。清理判据：起点已没有任何电脑在用；更新包进回收站，完整备份永远手动。
 10. **命令 ID 与设置字段名是稳定接口**：`sync-now` / `sync-preview` 语义已改但 ID 保留；`upload-to-copy` / `download-from-copy` 暂留指路通知，下一版删。删设置项要守语义不悄悄变、能力不丢，迁移写在 `settingsFrom`。
 11. **`bundleDir` 必填**；留空时导出/应用按钮灰显并提示。三个自动触发字段名不变，语义是自动导出的时机；两个自动导出开关都关时触发了不做事、不报错。

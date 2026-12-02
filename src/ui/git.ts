@@ -45,7 +45,7 @@ export interface GitSyncOptions {
 	/**
 	 * **后台的例行对表**（每 30 秒那一拍）：连状态栏都不写。
 	 *
-	 * 这些同步只是"看看对面有没有新包"，几秒就完；结果本来就会落在状态栏那一句总结里
+	 * 这些同步只是"检查对方有没有新包"，几秒就完；结果本来就会体现在状态栏那一句总结里
 	 * （`已推送 12:31 · 对方：一致`），不必再演一遍过程。
 	 */
 	background?: boolean;
@@ -111,7 +111,7 @@ export async function syncGitNow(
 	 * **只有用户点的同步才演过程**：开头一句「正在同步…」，结束后回到结果。
 	 *
 	 * 原来按五个步骤刷「同步 2/5 · 连接远程…」；导出 / 应用之后一并推送的那一下
-	 * 也走这条路，右下角就一直在跳状态（用户报的"连跳很多状态"）。
+	 * 也采用这种方式，右下角就一直在跳状态（用户报的"连跳很多状态"）。
 	 * 现在：quiet（发起方自己有文案）与后台对表都不写，结果就一条 ——
 	 * 完成后的动作 + 对方的内容状态（`refreshStatusBar` 那一句）。
 	 */
@@ -148,7 +148,7 @@ export async function syncGitNow(
 		} else if (report.pulled.length > 0 || report.deleted.length > 0) {
 			/**
 			 * **拉下来的包不在这里报数**（0.16.14）：拉下来只说明"远程仓库上多了个文件"，
-			 * 真正要用户知道的是"它被应用了没有、动了什么" —— 那由接收那条路说
+			 * 真正要用户知道的是"它被应用了没有、动了什么" —— 那由接收那种方式说
 			 * （`reportIncomingSweep`：只有删 / 覆盖 / 保底回退才弹）。两句一起弹，
 			 * 用户看到的就是"同步成功 + 收到 1 个包 + 已应用 3 个文件"三连，
 			 * 每 5 分钟一轮（用户报的"右上角不断显示信息"）。
@@ -217,7 +217,7 @@ export async function syncGitNow(
 }
 
 /**
- * 自动那条路（每 30 秒的节拍调）。
+ * 自动那种方式（每 30 秒的节拍调）。
  *
  * 什么时候真的干活：
  * - 到了统一同步间隔（`autoSyncInterval`，0 ＝ 不自动拉）；
@@ -474,7 +474,7 @@ function samePathText(a: string, b: string): boolean {
 	return a !== '' && normalized(a) === normalized(b);
 }
 
-/** 错误信息只取最后两行（git 前面常有一堆 To/From） */
+/** 错误信息只取最后两行（git 前面常有一批 To/From） */
 function lastLines(text: string): string {
 	return text.trim().split(/\r?\n/).filter(line => line.trim() !== '').slice(-2).join(' ');
 }
@@ -502,7 +502,7 @@ export async function connectGitRemote(plugin: LocallySavePlugin): Promise<void>
 		return;
 	}
 	if (plugin.gitBusy) {
-		new Notice('正在同步：等它跑完再接入');
+		new Notice('正在同步：等它执行完毕再接入');
 		return;
 	}
 
@@ -541,7 +541,7 @@ export async function connectGitRemote(plugin: LocallySavePlugin): Promise<void>
 /**
  * 「让对面和我一致」：把我这边的改动导成更新包、推上去。
  *
- * **只推不收**（方向那项也是这么写的）：对面拉下来、应用之后才会变成我这样。
+ * **只推不收**（方向选项也是这样写的）：对面拉下来、应用之后才会变成我这样。
  * 不在这里替用户决定"要不要一并接收对方的包" —— 那是 `both` 与「让我和对面一致」的事。
  */
 export async function uploadNow(plugin: LocallySavePlugin): Promise<void> {

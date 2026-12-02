@@ -96,7 +96,7 @@ export function runGit(args: string[], options: GitRunOptions): Promise<GitResul
 	});
 }
 
-/** 把一次命令失败变成一句人话（只取最后几行：git 的报错前面常有一堆 To/From 噪声） */
+/** 把一次命令失败变成一句人话（只取最后几行：git 的报错前面常有一批 To/From 噪声） */
 export function gitFailure(what: string, result: GitResult): Error {
 	const detail = [result.stderr, result.stdout]
 		.map(text => text.trim())

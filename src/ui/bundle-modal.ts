@@ -59,7 +59,7 @@ export class ExportBundleModal extends Modal {
 	constructor(app: App, plugin: LocallySavePlugin, options: { wantChanges?: boolean; wantFull?: boolean } = {}) {
 		super(app);
 		this.plugin = plugin;
-		// 允许调用方预置勾选（比如"基准不一致 → 导一份完整备份发过去"那条路）
+		// 允许调用方预置勾选（比如"基准不一致 → 导一份完整备份发过去"那种方式）
 		if (options.wantChanges !== undefined) this.wantChanges = options.wantChanges;
 		if (options.wantFull !== undefined) this.wantFull = options.wantFull;
 		// 只显示"用户自己填的"；留空就是留空，别把默认值预先写入 ——
@@ -329,7 +329,7 @@ export class ExportBundleModal extends Modal {
 		 * **占住"正在写包"这把锁**（0.18.3）：手动导出过去不占，后台那趟 git 同步可以正好
 		 * 在它写包的时候跑。`writeBundle` 是**直接写最终路径**的，同步里的 `git add -A`
 		 * 会把写到一半的包提交上去 —— 对端拉到就是一个坏包，而且会一直躺在远程仓库上。
-		 * 自动导出（`exportBundlesNow`）一直占着这把锁，手动这条路补齐。
+		 * 自动导出（`exportBundlesNow`）一直占着这把锁，手动这种方式补齐。
 		 */
 		this.plugin.bundleBusy = true;
 		try {
@@ -607,7 +607,7 @@ export class ApplyBundleModal extends Modal {
 	/** 选中一个包：只读地算一遍，把报告画出来 */
 	private async select(file: string): Promise<void> {
 		this.current = file;
-		// 高亮同步到列表上（拖进来 / 粘路径进来的包不在"点一行"这条路上）
+		// 高亮同步到列表上（拖进来 / 粘路径进来的包不在"点一行"这种方式上）
 		this.list?.markSelected(file);
 		this.plan = null;
 		this.applyButton?.setDisabled(true);
@@ -632,9 +632,9 @@ export class ApplyBundleModal extends Modal {
 	 * 把整个对话框变成放置目标（拖到哪儿都行），拖着东西悬在上面时高亮那个提示框。
 	 *
 	 * Modal 并不继承 Component（见 obsidian.d.ts），所以没有 registerDomEvent，
-	 * 用原生监听、并在关闭时自己摘掉。
+	 * 用原生监听、并在关闭时自己移除。
 	 *
-	 * `dragover` 必须 preventDefault，否则浏览器根本不会派发 drop —— 拖放最常见的坑。
+	 * `dragover` 必须 preventDefault，否则浏览器根本不会派发 drop —— 拖放最常见的问题。
 	 */
 	private wireDropTarget(container: HTMLElement, dropZone: HTMLElement): void {
 		this.dropHost = container;
@@ -891,7 +891,7 @@ export class ApplyBundleModal extends Modal {
 		}
 
 		// 只拉不推：规则是"跟对面严格相等"。本机在包里没点名的文件上误改的，这次会被恢复，
-		// 不能让用户以为是"合并"（双向那条路才是保留本地改动、等回传）。
+		// 不能让用户以为是"合并"（双向那种方式才是保留本地改动、等回传）。
 		if (plan.alignToPeer) {
 			this.reportEl.createEl('p', {
 				text: report.restored > 0
@@ -903,7 +903,7 @@ export class ApplyBundleModal extends Modal {
 
 		// 内容校验值：包里记着"导出方导完那一刻整个仓库长什么样"。应用完这边会算一个自己的跟它比，
 		// **一样就是两边文件内容一致** —— 版本号（只说第几版）和基准校验值（只说明祖先是同一份）
-		// 都回答不了这句话，用户专门提过要这么个编号。
+		// 都回答不了这句话，用户专门要求提供这个编号。
 		if (report.peerStateId) {
 			this.reportEl.createEl('p', {
 				text: `包里的内容编号：${describeStateId(report.peerStateId)}。应用完会再算一个跟它比，一样就说明两台电脑内容一致。`,
@@ -917,7 +917,7 @@ export class ApplyBundleModal extends Modal {
 		}
 
 		// 没有可做的事就**大声说出来**：用户看到"写入 0、跳过 1"很容易以为应用失败了
-		// （报过：拿到对方发来的包、打开一看"没应用"，其实本地早就是那一版了）
+		// （报过：拿到对方发来的包、打开一看"没应用"，本地早就是那一版了）
 		if (plan.actions.length === 0 && plan.foldersToRemove.length === 0) {
 			this.reportEl.createEl('p', {
 				text: `包里的东西本电脑都已经有了（${report.synchronized}/${report.bundle.entryCount} 个文件一致），`
@@ -1011,7 +1011,7 @@ export class ApplyBundleModal extends Modal {
 		 * 不是"我上一次应用的是哪一份"。基准模型里两边都以同一份完整备份为基准往外长，
 		 * 这两个 ID 不一致是常态 —— 提示只会在正常现场误报（用户报的：回退到第 112 版
 		 * 完整备份、内容严格等于 112，再应用「112 → 最新」却被说"中间可能还有一份没到"）。
-		 * 真该拦的（基准不是同一份）由 `checkAncestor` 在前面拦下并指路。
+		 * 真该拦的（基准不是同一份）由 `checkAncestor` 在前面拦截并指路。
 		 */
 		if (report.generationGap !== null && report.generationGap > 0) {
 			this.reportEl.createEl('p', {
@@ -1075,7 +1075,7 @@ export class ApplyBundleModal extends Modal {
 			 *
 			 * **只拉不推不存"我这一半"**：目标是跟对面严格相等，本机误改会被 `restore`
 			 * 从基准完整备份恢复进回收目录；再存一份回传包等于把误改当成要发出去的东西。
-			 * 完整备份也走这条路（`alignToPeer` 对它是 false），所以判据在 `shouldParkLocalChanges` 里
+			 * 完整备份也采用这种方式（`alignToPeer` 对它是 false），所以判据在 `shouldParkLocalChanges` 里
 			 * 一并带上方向 —— 用户报的现场：仅拉的机器回退到第 112 版完整备份，
 			 * 只同步了一下，却冒出一个包被 git 推了上去。
 			 */
@@ -1159,7 +1159,7 @@ export class ApplyBundleModal extends Modal {
 
 			// 欠账式回传：**不立刻生成回传包**（对方收到又生成一个，两边互相套娃 —— 用户报过）。
 			// 只在通知里提一句"你这边还有 N 个改动没发出去"，它们会随下次导出更新包一起带过去。
-			// （`parked` 那条路例外：改动已经进包了，说"没发出去"没意义）
+			// （`parked` 那种方式例外：改动已经进包了，说"没发出去"没意义）
 			/**
 			 * **完整备份 / 差分更新包没落准**：有文件没写成、或者有文件夹删不掉。
 			 * 这时**基准不会换过去**（见 `apply.ts` 里 `landedOnBaseline` 那段）——
@@ -1187,7 +1187,7 @@ export class ApplyBundleModal extends Modal {
 
 			// 我这一半的去处：存下来的那一份**起点就是这份包送到的状态**，
 			// 所以我自己应用它＝把东西加回来，发给对方（他用同一个状态上）应用＝同理。
-			// 注意别说成"接在刚应用到的基准上"：**应用更新包不动基准**（0.14 起只有完整备份会动它）
+			// 注意别说成"接在刚应用到的基准上"：**应用更新包不改变基准**（0.14 起只有完整备份会动它）
 			if (parked) {
 				parts.push(`本电脑的改动已存成 ${parked}（从这份包送到的状态算起；自己应用或发给其他电脑都能把改动加回来）`);
 			} else if (wantedPark) {

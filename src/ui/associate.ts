@@ -35,7 +35,7 @@ export function associationSupported(): boolean {
  * 两处不能错：
  * - `%1` **必须写裸的**，不能过 `encodeURIComponent`（那会变成 `%251`，系统就换不出路径了）；
  * - **必须带上 `vault=`** —— Obsidian 靠它决定把 URI 交给哪个 vault（插件属于某个 vault）。
- *   参数名也**不能叫 `path`**（详见 protocol.ts 的注释，那是踩过的坑）。
+ *   参数名也**不能叫 `path`**（详见 protocol.ts 的注释，那是实际出现过的问题）。
  */
 export function openCommandLine(execPath: string, vaultName: string): string {
 	return `"${execPath}" "obsidian://${PROTOCOL_ACTION}?vault=${encodeURIComponent(vaultName)}&bundle=%1"`;

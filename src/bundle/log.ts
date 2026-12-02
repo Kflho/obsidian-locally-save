@@ -80,7 +80,7 @@ export function describeStateId(info: StateIdInfo | null | undefined): string {
  * 不能只写版本号的原因：它只说"内容走到第几版"，
  * 回答不了"两边文件一样吗"；内容校验值才回答得了。用户专门提过要两个一起看。
  *
- * "用哪一份完整备份上"也要写：0.14 起**只有完整备份会改变这个位置**
+ * 所用起点完整备份也要写：0.14 起**只有完整备份会改变这个位置**
  * （导出 / 应用更新包都不动它），互发更新包的两台机器认的就是它。
  */
 export function describeLocalState(state: PluginState): string {

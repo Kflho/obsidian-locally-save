@@ -117,7 +117,7 @@ export async function removeEmptyDir(absPath: string): Promise<boolean> {
  * 到根为止。返回**真的删掉了哪些目录**（相对路径）。
  *
  * `keep` 是**不许删的目录**：应用同步包时要传"这份包说它存在的目录"
- * （`dirsInBundle` = 包里的空文件夹 ＋ 条目的上级目录）。踩过：对面把一个文件夹里的文件
+ * （`dirsInBundle` = 包里的空文件夹 ＋ 条目的上级目录）。实际出现过：对面把一个文件夹里的文件
  * 全删了、那个文件夹它留着（空文件夹也是要同步的内容），接收方这边删完文件同时把空壳收掉，
  * 于是**内容校验值立即不一致**（编号把目录也算进去）—— 用户看到的是一句
  * "跟对方导出时的 xxxx 还差一点"，而文件一个都不差。
@@ -203,7 +203,7 @@ export async function isEmptyDir(absPath: string): Promise<boolean> {
 /**
  * 从候选里挑出**真的能删掉**的空目录。
  *
- * 两个坑都要躲开：
+ * 两个问题都要躲开：
  * 1. 被排除规则挡住的东西在清单里看不见，`rmdir` 却会失败（→ 按磁盘问一次）；
  * 2. 父目录要等子目录都没了才可能是空的 —— 所以**从深到浅**累计：
  *    一个目录算"能删"，要么它本来就空，要么它里面的东西**全都是**这次要删的子目录。
@@ -297,7 +297,7 @@ export function readJsonFileSync<T>(absPath: string): T | null {
 	}
 }
 
-/** 先写临时文件再改名：断电也不会留下半截的状态文件 */
+/** 先写临时文件再改名：断电也不会留下一半的状态文件 */
 export async function writeJsonAtomic(absPath: string, data: unknown): Promise<void> {
 	await ensureDir(path.dirname(absPath));
 	const temp = `${absPath}.tmp`;

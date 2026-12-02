@@ -15,7 +15,7 @@ import type { Logger } from '../utils/log';
  * **把首尾相接的几份更新包合并成一份**（用户要的："防止基准太多、更新太碎"）。
  *
  * 0.14 起"点"只有完整备份，但**包与包之间照样能首尾相接**：一份差分更新包送到的是一份完整备份
- * （F1），下一份从 F1 往外算的包起点就是它 —— 导出几次就攒出这么一串：
+ * （F1），下一份从 F1 往外算的包起点就是它 —— 导出几次就累积成这样一个序列：
  *
  * ```
  *   F0 ──L1──► F1 ──L2──► F2        两份包、三个完整备份
@@ -27,17 +27,17 @@ import type { Logger } from '../utils/log';
  * 头部两端照旧：起点＝段首那份的起点、终点＝段末那份的终点。
  *
  * 它现在是个**清历史遗留**的工具：新模型下同一份起点 + 同一形态 + 同一台机器导的包
- * 会被自动取代（`removeSupersededChanges`），所以一般攒不出长串；真正还会串起来的，
+ * 会被自动取代（`removeSupersededChanges`），所以一般累积不出长串；真正还会串起来的，
  * 是"一台机器仍使用 F1 上、另一台停在 F0 "这种多机器场景。
  *
  * 为什么是"拼装"而不是"重新导一遍"（**用户报的「39 到 54、54 到 55 合不上」之后改的**）：
  * 重新导要先把**段首那一份**算出来，而它得从一份完整备份起步 —— 用户把第 39 版那份完整备份
- * 删了（几百 MB，太占地方），于是"算不出起点"就什么都合不了。可合并要的东西其实**全在这几份包里**：
- * 内容在它们的负载里、版本关系在它们的 `base` 里。拼装这条路**一份完整备份都不需要**，
+ * 删了（几百 MB，太占地方），于是"算不出起点"就什么都合不了。可合并要的东西**全在这几份包里**：
+ * 内容在它们的负载里、版本关系在它们的 `base` 里。拼装这种方式**一份完整备份都不需要**，
  * 也不读仓库 —— 手头只有这几份，照样合得成。
  *
  * 顺带：拼装出来的包**跟"重新导一份"给接收方的东西是一样的**（同样的两个端点、同样的内容），
- * 而且中间版本的记录（`history`）也一并带上 —— 仍使用被吞掉的那一份的机器照样收得下
+ * 而且中间版本的记录（`history`）也一并带上 —— 仍使用被合并掉的那一份的机器照样收得下
  * （见 `apply.ts` 的 `checkAncestor`：起点相等，或者"算一遍目标版本"正好对得上）。
  */
 
@@ -49,7 +49,7 @@ export interface MergePlan {
 	/** 段末那一环的目标版本（合并后送到这一点） */
 	targetHash: string;
 	targetGeneration: number;
-	/** 被顶掉的那几份包（按链条顺序，文件名） */
+	/** 被覆盖的那几份包（按链条顺序，文件名） */
 	links: string[];
 	/** 那几份包现在一共多大（界面报数：合并前 / 合并后） */
 	bytes: number;
@@ -119,7 +119,7 @@ export async function planBundleMerges(
 	for (const anchor of await listFullAnchors(baseDir, lineage)) {
 		if (anchor.hash) generations.set(anchor.hash, anchor.generation);
 	}
-	/** 谁落在哪个点上（同一点可能有好几份 —— 那就是分叉） */
+	/** 谁位于哪个点上（同一点可能有好几份 —— 那就是分叉） */
 	const outgoing = new Map<string, typeof refs>();
 	for (const ref of refs) {
 		if (!ref.from) continue; // 完整备份不是"一环"，不从它出发
@@ -135,9 +135,9 @@ export async function planBundleMerges(
 	const longest = new Map<string, MergePlan>();
 	for (const start of refs) {
 		/**
-		 * 从这一点往后能接上的那一串环 —— **含它自己这一环**（它就是"从这一点出发"的那一环）。
+		 * 从这一点往后能接上的那组环节 —— **含它自己这一环**（它就是"从这一点出发"的那一环）。
 		 *
-		 * 踩过：这里曾经只收"后继的那几环"，段首那一环自己反倒被丢掉，于是
+		 * 实际出现过：这里曾经只收"后继的那几环"，段首那一环自己反倒被丢掉，于是
 		 * 报出来的区间整体偏一环；手里只有两环时（用户报的「39 到 54、54 到 55 合不上」）
 		 * 连"两环"都凑不齐，合并窗口里空空的、什么都合不了。
 		 */
@@ -226,7 +226,7 @@ export async function mergeBundleGroup(options: MergeOptions, plan: MergePlan): 
 	const first = links[0];
 	const last = links[links.length - 1];
 	if (!first || !last) throw new Error('这一段里没有可合并的包');
-	// 复核算计划时看到的那一串环现在还是不是首尾相接（包目录可能刚被动过：删了 / 移了 / 又导了一份）
+	// 复核算计划时看到的那组环节现在还是不是首尾相接（包目录可能刚被动过：删了 / 移了 / 又导了一份）
 	for (let index = 0; index < links.length; index += 1) {
 		const link = links[index] as (typeof links)[number];
 		const expected = index === 0 ? plan.anchorHash : (links[index - 1] as (typeof links)[number]).header.targetBaselineHash;
@@ -245,7 +245,7 @@ export async function mergeBundleGroup(options: MergeOptions, plan: MergePlan): 
 	type Mention = { kind: 'entry'; entry: BundleEntry; link: number } | { kind: 'deleted'; item: BundleDeletedEntry; link: number };
 	const finalMention = new Map<string, Mention>();
 	const headBase = new Map<string, { size?: number; mtime?: number; hash?: string }>();
-	/** 中间版本：这一路上它经历过的那些版（被吞掉的环落出来的那一版），给"跳过几个包"的接收方认 */
+	/** 中间版本：这一路上它经历过的那些版（被合并掉的环落出来的那一版），给"跳过几个包"的接收方认 */
 	const history = new Map<string, { size: number; mtime: number }[]>();
 	const pushHistory = (rel: string, record: { size: number; mtime: number }) => {
 		const list = history.get(rel) ?? [];
@@ -531,7 +531,7 @@ export async function trimSupersededSiblings(
 	};
 }
 
-/** 目录里有没有一份"从 a 到 b"的更新包（同一环重新导出过时用它）；给的是**完整路径**（与导出那条路一致） */
+/** 目录里有没有一份"从 a 到 b"的更新包（同一环重新导出过时用它）；给的是**完整路径**（与导出那种方式一致） */
 async function findRing(outDir: string, anchorHash: string, targetHash: string): Promise<string | null> {	const dir = bundleDirForMode(outDir, 'changes');
 	for (const item of await listFiles(dir)) {
 		if (!item.name.toLowerCase().endsWith(BUNDLE_EXT)) continue;

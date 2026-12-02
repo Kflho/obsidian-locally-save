@@ -120,7 +120,7 @@ export function listFullAnchorsSync(baseDir: string, lineage: string): BundleAnc
 	if (!baseDir) return [];
 	const out: BundleAnchor[] = [];
 	for (const dir of bundleDirsToScan(baseDir)) {
-		// 更新包目录里不会有完整备份，但真放了一份（用户手动移的）也该列出来 —— 反正读头部很便宜
+		// 更新包目录里不会有完整备份，但真放了一份（用户手动移的）也该列出来 —— 读取头部的开销很小
 		for (const item of listFilesSync(dir)) {
 			if (!item.name.toLowerCase().endsWith(BUNDLE_EXT)) continue;
 			const file = path.join(dir, item.name);
@@ -148,7 +148,7 @@ function sortAnchors(anchors: BundleAnchor[]): BundleAnchor[] {
  * **按校验值判断、不按版本号判断的原因**：版本号说的是"这份内容走到第几版了"（同一内容必然同一个号，
  * 见 `apply.ts` 里那段新定义），可它**不说明"我们是从哪一份完整备份分出来的"** ——
  * 两台机器各自立过完整备份时，两边的"第 3 版"可能是**两份内容完全不同的完整备份**，
- * 号一样、祖先不一样。用户实测就踩了这个：按"第 32 版"选起点导出的更新包，
+ * 号一样、祖先不一样。用户实测就遇到了这个问题：按"第 32 版"选起点导出的更新包，
  * 对面报「基准不一致」—— 选中的那一份根本不是对方手里那份。
  * 校验值是那份清单的直接证据，认它才识别得出"同一份东西"。
  */
@@ -195,7 +195,7 @@ export interface LatestInfo {
  * 两个下拉（从哪个状态 / 到哪个状态）的选项。
  *
  * **键是基准校验值**（不是版本号）：同一代可能有好几份完整备份（两台机器各导过一份），
- * 按版本做键会把它们挤成一个选项、还默默挑一份（用户实测就是这么踩到"基准不一致"的）。
+ * 按版本做键会把它们挤成一个选项、还默默挑一份（用户实测就是这样遇到"基准不一致"的）。
  * 同一份东西（校验值相同）只留一个选项。
  *
  * **候选只有完整备份**（0.14 起）：链条上的中间点（每份更新包落出的那一点）不再算状态，
@@ -228,7 +228,7 @@ export function anchorOptions(
 
 /**
  * 报错 / 界面提示里把"现在有哪些状态"列出来：`第 36 版 · 基准 7a22d790…（包名）`。
- * 照这一串去对方「更新记录」里找同一个校验值，就知道该选哪一个。
+ * 照这组版本记录去对方「更新记录」里找同一个校验值，就知道该选哪一个。
  */
 export function describeAnchorList(anchors: AnchorRef[]): string {
 	if (anchors.length === 0) return '这个文件夹里还没有可以当起点的完整备份';

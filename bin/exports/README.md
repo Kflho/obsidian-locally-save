@@ -10,6 +10,6 @@
 | `styles.css` | 构建时从 `src/styles.css` 复制 |
 
 除本 README 外都在 `.gitignore` 里：它们是构建产物，随时能重新生成。
-`npm run build` 打完还会一并同步到本机的插件目录（见 `src/scripts/deploy.mjs`）。
+`npm run build` 构建完成后还会一并同步到本机的插件目录（见 `src/scripts/deploy.mjs`）。
 
 `data.json` 不在这里：那是 Obsidian（用户设置）自己写在插件目录里的文件。
