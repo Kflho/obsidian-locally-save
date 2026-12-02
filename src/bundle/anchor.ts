@@ -54,7 +54,7 @@ export interface BundleAnchor {
 	 * 接收方应用完算一个自己的跟它比，**相同就说明正好变成了那一刻**。
 	 */
 	stateId: StateIdInfo | null;
-	/** 包文件的修改时间：同一代有好几份时按它挑最新的那份 */
+	/** 包文件的修改时间：同一代有好几份时按它挑最新的那份包 */
 	mtime: number;
 	/** 它记着的中间版本（`history`）：导差分更新包时要把路上的版本一并带上（见 `export.ts`） */
 	history?: Record<string, FileRecord[]>;
@@ -137,7 +137,7 @@ export function listFullAnchorsSync(baseDir: string, lineage: string): BundleAnc
 	return sortAnchors(out);
 }
 
-/** 版本大的在前；同版本取最近写的那一份 */
+/** 版本大的在前；同版本取最近写的那一份版本 */
 function sortAnchors(anchors: BundleAnchor[]): BundleAnchor[] {
 	return anchors.sort((a, b) => b.generation - a.generation || b.mtime - a.mtime);
 }
@@ -199,7 +199,7 @@ export interface LatestInfo {
  * 同一份东西（校验值相同）只留一个选项。
  *
  * **候选只有完整备份**（0.14 起）：链条上的中间点（每份更新包落出的那一点）不再算状态，
- * 它们没有自己的包文件、还得沿链条叠加才算得出来 —— 正是"自由度太高、用户容易出错"
+ * 这些包没有自己的包文件、还得沿链条叠加才算得出来 —— 正是"自由度太高、用户容易出错"
  * 的那一半来源（用户拍板："更新包只留从完整备份到完整备份，或从完整备份到最新状态的"）。
  */
 export function anchorOptions(

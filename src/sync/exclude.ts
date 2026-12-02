@@ -71,7 +71,7 @@ function globToRegExp(pattern: string): RegExp {
 /** 单条规则是否命中某个路径 */
 export function matchesPattern(relPath: string, pattern: string): boolean {
 	if (pattern.endsWith('/')) {
-		// 目录规则：命中它自己，以及它下面的所有东西
+		// 目录规则：命中自身，以及它下面的所有东西
 		const dir = pattern.replace(/\/+$/, '');
 		return relPath === dir || relPath.startsWith(`${dir}/`);
 	}

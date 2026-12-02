@@ -29,7 +29,7 @@ import type { PluginSettings } from '../settings/model';
  * 导出同步包。
  *
  * 「仅改动」模式靠状态文件里记的**上次导出时的内容**算差集：
- * 变过的文件进包，没了的文件进 `deleted` 列表（并带上它们的 base，
+ * 变过的文件进包，没了的文件进 `deleted` 列表（并带上这些包的 base，
  * 让接收方能判断"我这边是不是也动过它"，动过就不删）。
  *
  * 只有包真正写完才推进版本与基准 —— 中途失败不能留下"已经导出过"的假记录，
@@ -110,7 +110,7 @@ export interface ExportOptions {
 	 * 需要排：存包时的起点是"对方那份包**送到**的那一点"，于是"我本地跟它不一样"的文件里
 	 * 混着两种东西 —— **我改过的**（要存进包 ✓）和**我压根没动、只是比对方旧**的（对方包里
 	 * 已经带上了新版本，马上就会被换成那一版 ✗）。后一种存进包只会帮倒忙：这一环再被应用时
-	 * 会把对方的新版本**改回我的旧版本**。排掉它们之后剩下的正好是"我这一半"。
+	 * 会把对方的新版本**改回我的旧版本**。排掉这些版本之后剩下的正好是"我这一半"。
 	 */
 	skipPaths?: Iterable<string>;
 	/**
@@ -136,7 +136,7 @@ export interface ExportOptions {
 	/**
 	 * **这些路径的内容不在仓库里**（内容校验值照这份表取）。
 	 *
-	 * 用在"起点是合成的那一份"上（`anchorOverride`）：被对方那份包覆盖的路径上，
+	 * 用在"起点是合成的那一份包"上（`anchorOverride`）：被对方那份包覆盖的路径上，
 	 * 目标版本是**对方那一版**，而仓库里还是改动前的旧版本 —— 照仓库读会算出一个描述别的状态的编号。
 	 */
 	stateIdHashes?: ReadonlyMap<string, string>;
@@ -244,8 +244,8 @@ export interface SupersededReport {
  * 0.14 起只有两种来路（"自动接线头"那套随链条模型一起去掉了，
  * 见 `bin/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
  * - `self`：**本机当前使用的这一份完整备份**（`state.bundle.fullHash`）—— 默识别，也是绝大多数情况；
- * - `override`：调用方合成的那一点（"应用前先把本机改动存成包"那一趟）。
- * 用户在下拉里明确指定起点时，`anchor` 里那份就是指定的那一份（`picked` 记 `explicit`）。
+ * - `override`：调用方合成的那一点（"应用前先把本机改动存成包"上次处理）。
+ * 用户在下拉里明确指定起点时，`anchor` 里那份就是指定的那份内容（`picked` 记 `explicit`）。
  */
 export interface ExportStartInfo {
 	picked: 'self' | 'explicit' | 'override';
@@ -413,7 +413,7 @@ interface BundleWork {
 	previous: Record<string, FileRecord>;
 	/** 这次更新包**从哪一份完整备份**开始；还没立过基准时是 null */
 	anchor: BundleAnchor | null;
-	/** 起点是确定下来的（本机当前使用的这一份 / 用户指定 / 合成的那一点）—— 界面上要说清 */
+	/** 起点是确定下来的（本机当前使用的这份内容 / 用户指定 / 合成的那一点）—— 界面上要说清 */
 	start: ExportStartInfo | null;
 	/**
 	 * 这次更新包**到哪个状态为止**：
@@ -503,12 +503,12 @@ interface StartResolution {
 /**
  * 这次更新包**从哪一份完整备份往外导**（只读）—— 三种来路，一处说了算：
  *
- * 1. **合成的起点**（`anchorOverride`：应用前"先把我的改动存成包"那一趟）；
+ * 1. **合成的起点**（`anchorOverride`：应用前"先把我的改动存成包"上次处理）；
  * 2. **用户在下拉里指定了起点**（`baseFingerprint`）：找不到就报错，绝不悄悄换一份
  *    （包头部记的基准决定接收方怎么比对，偷偷换一份等于骗它）；
  * 3. **默认：本机当前使用的这一份完整备份**（`state.bundle.fullHash`）。
  *
- * "自动接在这条线的最新点后面"（0.13 那条"严格顺序"）随链条模型一起去掉了：
+ * "自动接在这条线的最新点后面"（0.13 那一项"严格顺序"）随链条模型一起去掉了：
  * 点只有完整备份了，没有"线头"可接 —— 从那份完整备份往外导时，
  * 新号仍然从高水位往后发（回退之后也不会撞历史上用过的号），
  * 见 `bin/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`。
@@ -879,7 +879,7 @@ async function prepareBundle(options: ExportOptions, mode: BundleMode): Promise<
 	// ------------------------------------------------------ 挑出要装进包的文件
 	let picked: string[] = [];
 	let deleted: BundleDeletedEntry[] = [];
-	/** 本次不用管的路径（见 `ExportOptions.skipPaths`）：起点/终点两侧的比较都跳过它们 */
+	/** 本次不用管的路径（见 `ExportOptions.skipPaths`）：起点/终点两侧的比较都跳过这些对象 */
 	const skip = new Set(options.skipPaths ?? []);
 	const pushDeleted = (file: string, base: FileRecord) => {
 		if (skip.has(file)) return;
@@ -933,10 +933,10 @@ async function prepareBundle(options: ExportOptions, mode: BundleMode): Promise<
 	 * 更新包是**自起点那份完整备份算起的累积差量**，所以包里只放"从起点清单直接变成现在"
 	 * 的那几条操作：中间改过几次名，由 `detectMoves(anchorFiles, …)` 一次配对成「旧 → 最终」。
 	 *
-	 * **不再带"上一份状态 → 现在"的链式移动**（`chainMoves`）—— 那一段是"按顺序演一遍历史"：
+	 * **不再带"上一份状态 → 现在"的链式移动**（`chainMoves`）—— 上一部分是"按顺序演一遍历史"：
 	 * 应用端得靠影子清单、靠 `previous` 里的中间路径逐跳复现，真机上报过好几次
 	 * 「包里要把 X 改名成 Y，但本地两个路径都不在」「改名之后旧文件夹又回来了」。
-	 * 中间路径现在走**删除清单**（`state.bundle.ghosts` 那份累积清单会点名它们），
+	 * 中间路径现在走**删除清单**（`state.bundle.ghosts` 那份累积清单会点名这些清单），
 	 * 仍使用中间某一跳的机器按 `header.deleted` 里那一份当源（见 `apply.ts` 的 `aliasSourceFor*`），
 	 * 照样一步变成最终路径 —— 包里不必再写第二条移动。
 	 */
@@ -956,7 +956,7 @@ async function prepareBundle(options: ExportOptions, mode: BundleMode): Promise<
 	 * 会有幽灵的原因：base 之后新增的路径不在起点清单里，删掉它只是"回到基准状态"，
 	 * 按"起点清单 − 现在"永远算不出删除。旧代码靠"上一份状态（`previous`）里还有没有它"
 	 * 临时补一笔，**只补一次**：那一份包一导，状态里的 `files` 就没它了，下一份累积包不再点名 ——
-	 * 于是没应用中间那一份、直接应用最新包的机器（自动接收按源头只取最新的那一份）
+	 * 于是没应用中间那份包、直接应用最新包的机器（自动接收按源头只取最新的一份）
 	 * 永远删不掉它。
 	 *
 	 * 现在记进状态（`state.bundle.ghosts`）并**每一份更新包都点名**，直到换基准
@@ -965,8 +965,8 @@ async function prepareBundle(options: ExportOptions, mode: BundleMode): Promise<
 	 */
 	let nextGhosts: Record<string, BundleGhost> = {};
 	/**
-	 * 合成起点那一趟（"应用前先把本机改动存成包"）**不带**幽灵删除：它的起点是"这份包送到的那一点"，
-	 * 上面没有这些路径可删；带上只会让接收方多删一笔跟这一环无关的东西。
+	 * 合成起点上次处理（"应用前先把本机改动存成包"）**不带**幽灵删除：它的起点是"这份包送到的那一点"，
+	 * 前面没有这些路径可删；带上只会让接收方多删一笔跟这一环无关的东西。
 	 */
 	const carriesGhosts = mode === 'changes' && target === null && !options.anchorOverride;
 	if (carriesGhosts) {
@@ -1020,11 +1020,11 @@ async function prepareBundle(options: ExportOptions, mode: BundleMode): Promise<
 }
 
 /**
- * 已经导过这一份"从 a 到 b"的包了吗：`changes/` 里有没有一份**同一个起点、同一个终点、
+ * 已经导过这一份包"从 a 到 b"的包了吗：`changes/` 里有没有一份**同一个起点、同一个终点、
  * 同一份终点内容**的更新包（终点那份完整备份被重新导出过 → 内容校验值变了 → 不算同一份）。
  *
  * 靠"翻目录"而不是记在状态里的原因：状态文件每轮同步都要读写，能少一个字段就少一个；
- * 而包就在手边，条件完全可以从它自己身上看出来。删掉那个包就能重新导一份。
+ * 而包就在手边，条件完全可以从自身身上看出来。删掉那个包就能重新导一份。
  */
 async function findExistingCheckpoint(
 	options: ExportOptions,
@@ -1070,7 +1070,7 @@ export interface BundleExportPreview {
 	/** 终点：null ＝ 最新（当前仓库）；有值 ＝ 送到那份完整备份那一刻（差分更新包） */
 	targetGeneration: number | null;
 	targetName: string | null;
-	/** 这一份"从 a 到 b"的包已经导过了（同名文件还在）：不会重复生成 */
+	/** 这一份包"从 a 到 b"的包已经导过了（同名文件还在）：不会重复生成 */
 	existing: string | null;
 	/** 起点是确定下来的（本机当前使用的这一份完整备份 / 用户指定 / 合成的那一点） */
 	start: ExportStartInfo | null;
@@ -1097,7 +1097,7 @@ export async function planBundleExport(options: ExportOptions): Promise<BundleEx
 			bytes += work.target ? (work.target.files[file]?.size ?? 0) : (work.inventory.files.get(file)?.size ?? 0);
 		}
 		/**
-		 * 幽灵删除里**已经点名过的**不算"本次的新变化"：它们会继续跟着包走（累积清单），
+		 * 幽灵删除里**已经点名过的**不算"本次的新变化"：这些包会继续跟着包走（累积清单），
 		 * 但预览说的是"这次会变什么"。否则什么都没改时预览也会说"名点删除 N 个"。
 		 */
 		const carriedGhosts = new Set(Object.keys(work.state.bundle?.ghosts ?? {}));
@@ -1156,23 +1156,23 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 	const checkpoint = target !== null;
 	/**
 	 * **本机什么都不推进**：差分更新包（内容不是我现在的仓库），以及"应用前先把本机改动存成包"
-	 * 那一趟（`frozen`：内容是我现在的仓库，但这一环送到的那一点不是我导完之后使用的点）。
+	 * 上次处理（`frozen`：内容是我现在的仓库，但这一环送到的那一点不是我导完之后使用的点）。
 	 */
 	const frozen = checkpoint || options.frozen === true;
 	/**
 	 * **这一刻整个仓库的内容校验值**（内容校验值，见 `sync/state-id.ts`）：
 	 * 既写进包头部（接收方应用完对账用），也用来判"内容动没动"。
 	 * - **差分更新包**：用它送到的那份包记着的编号（它不是我现在的仓库）；
-	 * - **起点是合成的那种**（应用前存下的那一份）：照**目标版本**算（`landedPoint` ＝ 合成起点
+	 * - **起点是合成的那种**（应用前存下的那一份版本）：照**目标版本**算（`landedPoint` ＝ 合成起点
 	 *   ＋ 进包的文件 − 点名的删除），那些"不在仓库里"的版本用包条目里带的校验值（`stateIdHashes`）；
 	 * - 其余：照现在的仓库算。
 	 */
 	const landedPoint = landedPointOf(mode, checkpoint, target, anchor, inventory, picked, deleted, moves);
 	/**
-	 * **上一份包里已经点过名的幽灵删除**：它们不是"这一轮的新变化"。
+	 * **上一份包里已经点过名的幽灵删除**：这些包不是"这一轮的新变化"。
 	 *
 	 * 累积清单得一直带着（否则跳过中间包的机器删不掉），但**不能因此每 5 分钟写一份一模一样的包** ——
-	 * 判断"有没有变化"时把它们从"变化"里排除；真有新变化时它们照旧跟着进包。
+	 * 判断"有没有变化"时把这些包从"变化"里排除；真有新变化时这些包照旧跟着进包。
 	 */
 	const carriedGhosts = new Set(Object.keys(state.bundle?.ghosts ?? {}));
 	const freshDeleted = deleted.filter(item => !carriedGhosts.has(item.path));
@@ -1274,11 +1274,11 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 	/**
 	 * 这一份包结束时到达的版本：
 	 * - 差分更新包（终点是某份完整备份）＝**那份完整备份记着的那一代**（内容到它为止）；
-	 * - 合成的起点（"应用前存的改动"那一份）＝**它送到的那一点 + 1**（不低于高水位）；
+	 * - 合成的起点（"应用前存的改动"那份内容）＝**它送到的那一点 + 1**（不低于高水位）；
 	 * - **仓库自上次导出以来没动过 → 沿用当前这一代**：内容与上次打包时一模一样，
 	 *   它就是同一版内容，一代都不该多占（完整备份如此，**更新包同样如此** ——
 	 *   把起点钉在老状态上时，每次自动导出都会重新导出同一份内容，见上面 `moved` 那段）。
-	 *   回退之后**什么都不改**就导出时也走这一条：那一份变成的是你已经站着的那个老点，
+	 *   回退之后**什么都不改**就导出时也走这一项：那一份变成的是你已经站着的那个老点，
 	 *   号就是那个老点的号（"把大家带回第 39 版"），不是新占一个号；
 	 * - 其余（仓库动过）＝ **高水位 + 1**：正常情况它就是"当前代 + 1"；
 	 *   **回退（应用过更老的完整备份）之后再导出**时它保证不撞历史上用过的号 ——
@@ -1542,12 +1542,12 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 			// 完整备份免校验（baseGeneration 为 null）。
 			// 更新包的起点完整备份：接收方只要**应用过那一份**
 			// （也就是版本 ≥ 基准版本）就能收，不必逐个按顺序应用。
-			// 这个值取的是**这次实际用的起点**（可能在设置里指定了老那份），不是"我最新那份"。
+			// 这个值取的是**这次实际用的起点**（可能在设置里指定了旧的设置），不是"我最新的一份"。
 			baseGeneration: mode === 'changes' ? (anchor?.generation ?? state.generation) : null,
 			targetGeneration,
 			...(baselineHash ? { baselineHash } : {}),
 			// 起点是不是**真的一份完整备份**（见 `BundleHeader.baseFullBundle`）：
-			// 只有"本机当前使用的这一份 / 用户在下拉里指的那一份"才算（磁盘上有它的包、是个真点）；
+			// 只有"本机当前使用的这一份包 / 用户在下拉里指的那一份包"才算（磁盘上有它的包、是个真点）；
 			// "应用前先把本机改动存成包"那一趟的起点是合成出来的（对方那份包送到的那一点），不算
 			...(mode === 'changes' && !options.anchorOverride && anchor?.hash ? { baseFullBundle: true } : {}),
 			// 这个包**送到**哪个状态（＝接收方应用完该有的内容）。
@@ -1584,7 +1584,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 	 * 包写成功了才推进版本与基准。
 	 *
 	 * **不推进本机（`frozen`）的两趟**：差分更新包（它代表的不是我现在的仓库 —— 内容是 b 那一刻的），
-	 * 以及"应用前先把本机改动存成包"那一趟（存完还要去应用对方的包，目标版本由那份包决定）。
+	 * 以及"应用前先把本机改动存成包"上次处理（存完还要去应用对方的包，目标版本由那份包决定）。
 	 * 这两趟都是：版本不动、基准不动、内容校验值不动、欠对方的那笔回传也不结清。
 	 */
 	if (!frozen) {
@@ -1593,7 +1593,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 		 * 更新包**不产生新点** —— 导完它，我照样仍使用起点那份完整备份，
 		 * 下一份包还是从那份完整备份往外算（所以它是累积的：想整理就导一份新完整备份）。
 		 *
-		 * 内容那一半照旧每次都前进：`files`（两边都见过的那一份）、`history`（我发过哪几版）、
+		 * 内容那一半照旧每次都前进：`files`（两边都见过的那份内容）、`history`（我发过哪几版）、
 		 * `dirs`、版本号与内容校验值 —— 只有"本机当前使用的这一份完整备份"这几样不跟着更新包走。
 		 *
 		 * 不能像链条时代那样"导出更新包也把点往前推"的原因：那样点就不再是完整备份，
@@ -1664,7 +1664,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 	 *
 	 * 对面包被应用过一次，它那一半改动就已经在本机状态里了；再加上"内容被这次导出完全覆盖"
 	 * 与对面的 `peer` 记录两道闸，下一份导出成功之后它才算过时的包 —— 见
-	 * `removeSupersededChanges` 里"两边都清"那一段。
+	 * `removeSupersededChanges` 里"两边都清"上一部分。
 	 */
 	const applied = new Map<string, number>(
 		(state.bundleLog ?? [])
@@ -1692,7 +1692,7 @@ export async function exportBundle(options: ExportOptions): Promise<ExportOutcom
 		deletedCount: deleted.length,
 		moveCount: moves.length,
 		fileBytes: (await statFile(file))?.size ?? header.payloadBytes,
-		// 包里的目录 = 记着的空文件夹 ＋ 有文件那些目录（它们由文件写入顺带建出来）
+		// 包里的目录 = 记着的空文件夹 ＋ 有文件那些目录（这些包由文件写入顺带建出来）
 		dirCount: covered.size + emptyDirs.length,
 		emptyDirCount: emptyDirs.length,
 		payloadBytes: header.payloadBytes,
@@ -1879,14 +1879,14 @@ export async function parkLocalChangesFor(
 		toFingerprint: null,
 		anchorOverride: landed,
 		stateIdHashes: hashes,
-		// 对方那份包**已经处理**的路径不进这一环：它们在严格同步里会被换成对方那一版，
+		// 对方那份包**已经处理**的路径不进这一环：这些包在严格同步里会被换成对方那一版，
 		// 我手里那份只是"比对方旧"，不是"我改过"（见 `ExportOptions.skipPaths`）
 		skipPaths: [
 			...incoming.header.entries.map(entry => entry.path),
 			...incoming.header.deleted.map(item => item.path),
 		],
 		frozen: true,
-		// 记录里识别得出这是流程自己写的那一份（不然用户在更新记录里看到一条来路不明的导出）
+		// 记录里识别得出这是流程自己写的那一份记录（不然用户在更新记录里看到一条来路不明的导出）
 		logNote: options.logNote ?? '应用前先把本机的东西存下来（接在应用后变成的那个点上）',
 	});
 }
@@ -1908,7 +1908,7 @@ export async function parkLocalChangesFor(
  * **另一台机器从同一份完整备份导出来的那一份**：那装的是**它那一半改动**，删了就丢数据。
  * 唯一例外是**本机已经应用过它**（`appliedBundleIds`）、并且**它的内容已被这次导出完全覆盖**
  * （每个条目同路径同校验值）：那时内容已经进本机状态、新包里也有一份，它就成了过时的包 ——
- * 这条 0.16.15 起对"两边"都生效，不再只清自己导的；本机后来又改过 / 回退过的对面包不算覆盖，
+ * 这一项 0.16.15 起对"两边"都生效，不再只清自己导的；本机后来又改过 / 回退过的对面包不算覆盖，
  * 继续留着当回溯材料。
  *
  * 只删**确定**能删的，条件缺一不可：
@@ -1921,7 +1921,7 @@ export async function parkLocalChangesFor(
  * `keepPaths` 是"同一次导出里刚生成的包"：两个都勾时先导完整备份、再导更新包，
  * 不排除它的话，用户明明要了两个，最后只剩完整备份一个。
  *
- * 内容安全性：删掉的那一份，内容必定还在别处（完整清单里，或同一份起点的新包里）；
+ * 内容安全性：删掉的那一份包，内容必定还在别处（完整清单里，或同一份起点的新包里）；
  * 读不出头部、或者任何一条不一致的，一律留着（宁可多留，不可误删）。
  */
 async function removeSupersededChanges(
@@ -1970,7 +1970,7 @@ async function removeSupersededChanges(
 	 * 这次导出的内容（路径 → 大小＋校验值）：判"对面包送到的内容有没有被它完全覆盖"。
 	 *
 	 * 应用过只是"那一刻收到了"；之后本机又改过 / 回退过，旧包里的版本就不再是当前内容，
-	 * 它仍然是回溯材料（实测：回退用例里那份 1→3 代包被误删后，后续步骤就应用不回来了）。
+	 * 它仍然是回溯材料（实测：回退用例里那份包 1→3 代包被误删后，后续步骤就应用不回来了）。
 	 * 所以只有**对面包的每个条目都能在新包里原样找到**（同路径、同大小、同校验值）、
 	 * 并且**它点名的删除在新包的点名删除里也找得到**，才算覆盖。
 	 */
@@ -1997,7 +1997,7 @@ async function removeSupersededChanges(
 	 *
 	 * 三道闸缺一不可（用户 + 对面 0.16.15 拍板的两条硬条件）：
 	 * 1. 本机**应用过**它，而且那次应用的目标版本 ≤ 本机当前版本（回退过就不算）；
-	 * 2. **对面也走过这一份**（它的 `peer` 记录里 generation ≥ 包的 target）——
+	 * 2. **对面也走过这一份包**（它的 `peer` 记录里 generation ≥ 包的 target）——
 	 *    否则对面可能还拿这一份当基准；
 	 * 3. 内容被这次导出**完全覆盖**（见 `coverageOf`）。
 	 */
@@ -2081,11 +2081,11 @@ async function removeSupersededChanges(
 		 *
 		 * 三条边界（都是"宁可多留"的方向）：
 		 * - **远程仓库上没有任何别的电脑上报过** → 不动（单机 / 没开 git 时，分不清谁在用）；
-		 * - 有一台还报着这个起点 → 不动（它可能就等着这一份）；
+		 * - 有一台还报着这个起点 → 不动（它可能就等着这份内容）；
 		 * - 旧包没记校验值（`baselineHash` 缺失）→ 不动（识别不出它基于哪一份）。
 		 *
 		 * 与"被新包取代"那条的区别：那条是删（内容被新包完全覆盖），这条是**移到回收站** ——
-		 * 这里我们只知道"没人仍使用它的起点"，不能声称它的内容在别处，所以要能恢复。
+		 * 本段代码我们只知道"没人仍使用它的起点"，不能声称它的内容在别处，所以要能恢复。
 		 */
 		const otherBaseline = baselineOfBundle(other);
 		if (

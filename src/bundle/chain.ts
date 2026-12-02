@@ -136,7 +136,7 @@ export async function planChain(
 	const fromNode = arrive ?? (startNode as ChainNode);
 
 	// 从这一点往后接：每一步都必须是"起点校验值 ＝ 当前目标版本"，无法应用就停在那儿并说清。
-	// 同一个起点上有好几份包（两台机器各导了一份）时取**最新**的那份，另一份是并行的支线。
+	// 同一个起点上有好几份包（两台机器各导了一份）时取**最新**的那份包，另一份是并行的支线。
 	const steps: ChainNode[] = [];
 	const used = new Set<string>([fromNode.file]);
 	let cursor: string | null = mine;

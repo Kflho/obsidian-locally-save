@@ -36,7 +36,7 @@ export async function mergeAdjacentBundles(
 	/**
 	 * **同一份起点的兄弟包**（320→862 / 320→863 …）配不成链，合并管不了它 ——
 	 * 用户点「合并」时看到"没有可以合并的包"，以为按钮没生效。这里一并去掉：
-	 * 同一份起点 ＋ 同一形态 ＋ 我导的，只留目标版本最新的那一份（判据见 `planSupersededSiblings`）。
+	 * 同一份起点 ＋ 同一形态 ＋ 我导的，只留目标版本最新的那一份版本（判据见 `planSupersededSiblings`）。
 	 * 平时这件事由导出与每 30 秒的自动整理（`bundle/gc.ts`）做，这里给一个"马上就清"的出口。
 	 */
 	const trims = await planSupersededSiblings(dir, state.lineage, state.copyId);

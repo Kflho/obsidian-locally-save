@@ -23,7 +23,7 @@ import type { ExportOptions } from './export';
  *
  * 这一份专门回答三个问题（**只读**，先算后做）：
  * 1. 我现在使用的是哪一份（`state.bundle.fullHash`）；
- * 2. 每台电脑用哪一份（远程仓库 `.lsave-peers/*.json` 里它自己报的 `baselineHash`）；
+ * 2. 每台电脑用哪一份（远程仓库 `.lsave-peers/*.json` 里自身报的 `baselineHash`）；
  * 3. 这两点之间做不做得出差分更新包 —— 它的起点那份完整备份得**还在本机**（差分更新包的负载取自终点那份，
  *    起点的清单要靠它算）。
  *
@@ -162,7 +162,7 @@ export function peerLabel(peer: RebaselinePeer): string {
 /**
  * 算清每台电脑缺少的差分更新包（**只读**：扫包目录 + 读状态，不写一个字节）。
  *
- * `maxBytes` 默认 `REBASELINE_MAX_BYTES`（测试会传一个小值来验证"太大就不生成"这条）。
+ * `maxBytes` 默认 `REBASELINE_MAX_BYTES`（测试会传一个小值来验证"太大就不生成"这一项）。
  */
 export function planRebaselineDiffs(
 	baseDir: string,
@@ -347,7 +347,7 @@ function mb(bytes: number): string {
  * 谁缺了都能从对方那儿再要一次。
  *
  * **必须核对校验值**再补：`fullHash` 是清单（路径 ＋ 大小 ＋ 修改时间）算出来的，
- * 拿现在的仓库算一遍如果和它不等，说明磁盘上这份**并不是**大家当前使用的那个版本
+ * 拿现在的仓库算一遍如果和它不等，说明磁盘上这份仓库**并不是**大家当前使用的那个版本
  * （典型：另一个文件系统的 mtime 精度/截断），补出来的完整备份会是**另一个基准** ——
  * 那种情况宁可不补，如实说出来，也别让两边悄悄分了岔。
  */

@@ -65,7 +65,7 @@ export async function scanTree(root: string, options: ScanOptions): Promise<Inve
 			if (entry.isDirectory()) {
 				if (!relDir && skip.has(entry.name)) continue;
 				if (isExcluded(rel, options.exclude)) continue;
-				// 子目录算不算内容，由它自己回答（里面可能也只有被排除的东西）
+				// 子目录算不算内容，由自身回答（里面可能也只有被排除的东西）
 				if (await walk(rel)) visible = true;
 				continue;
 			}
@@ -112,7 +112,7 @@ export async function removeEmptyDir(absPath: string): Promise<boolean> {
 /**
  * 把一批路径**删空之后剩下的空目录**处理掉。
  *
- * 传进来的是刚被删掉 / 移走的路径：顺着它们的父目录往上走，能删就删
+ * 传进来的是刚被删掉 / 移走的路径：顺着这些目录的父目录往上走，能删就删
  * （`rmdir` 对非空目录会失败，所以只会删真空的，绝不会碰有内容的目录），
  * 到根为止。返回**真的删掉了哪些目录**（相对路径）。
  *
@@ -263,7 +263,7 @@ export async function moveToTrash(absPath: string, trashRoot: string, relPath: s
 /**
  * 递归删掉一整棵目录。
  *
- * 和上面那条"删目录只走 rmdir"的规矩**不冲突**：那条规矩保护的是用户的数据
+ * 和上面那一项"删目录只走 rmdir"的规矩**不冲突**：那条规矩保护的是用户的数据
  * （清单看漏了最多就是没删掉）；这里删的是插件自己建的回收站，
  * 里面的东西全部是用户点过"删除"、又明确点了"清空"的，所以用 rm -rf 语义。
  * 调用方必须只传自己算出来的回收站路径，绝不能拿它删仓库 / 副本里的目录。

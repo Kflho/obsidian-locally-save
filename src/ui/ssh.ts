@@ -152,7 +152,7 @@ export async function addKeyWithGh(key: SshKey): Promise<{ ok: boolean; text: st
 /** 从远程地址里取主机名（`git@github.com:…` / `ssh://git@host/…` / `https://host/…`） */
 export function hostOfRemote(remote: string): string | null {
 	const value = remote.trim();
-	// 先判断 https：否则下面那条 scp 形式的正则会把 `https` 当成主机名（实际出现过）
+	// 先判断 https：否则下面那一项 scp 形式的正则会把 `https` 当成主机名（实际出现过）
 	const http = /^https?:\/\/([^/]+)/i.exec(value);
 	if (http?.[1]) return http[1];
 	const scp = /^(?:ssh:\/\/)?(?:[^@/]+@)?([^:/]+)[:/]/.exec(value);

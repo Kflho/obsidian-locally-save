@@ -71,7 +71,7 @@ export function peerFile(baseDir: string, copyId: string): string {
 	return path.join(baseDir, PEER_DIR, `${copyId}.json`);
 }
 
-/** 从本机状态生成要写出去的那份（只放"对表"需要的，不放大块内容） */
+/** 从本机状态生成要写出去的那份状态（只放"对表"需要的，不放大块内容） */
 export function buildPeer(state: PluginState): PeerState {
 	const log = Array.isArray(state.bundleLog) ? state.bundleLog : [];
 	const lastExport = [...log].reverse().find(entry => entry.direction === 'export');

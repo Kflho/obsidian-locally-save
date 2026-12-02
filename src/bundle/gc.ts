@@ -42,7 +42,7 @@ export interface GcDrop {
 	file: string;
 	name: string;
 	size: number;
-	/** `base-unused`：起点没人用了；`superseded-sibling`：同组里还有更新的那一份 */
+	/** `base-unused`：起点没人用了；`superseded-sibling`：同组里还有更新的那份内容 */
 	why: 'base-unused' | 'superseded-sibling';
 	baseGeneration: number | null;
 	targetGeneration: number;
@@ -155,10 +155,10 @@ export async function planBundleGc(
 		});
 	}
 
-	// 同一份起点 ＋ 同一形态 ＋ 同一台机器导的：只留目标版本最新的那一份
+	// 同一份起点 ＋ 同一形态 ＋ 同一台机器导的：只留目标版本最新的那一份版本
 	const groups = new Map<string, Row[]>();
 	for (const row of rows) {
-		// 别的机器导出的那一份，装的是它那一半改动，不参与"只留最新"
+		// 别的机器导出的那份内容，装的是它那一半改动，不参与"只留最新"
 		if (row.header.source?.copyId !== state.copyId) continue;
 		const key = `${row.base}|${row.checkpoint ? 'to-full' : 'to-latest'}|${row.checkpoint ? (row.header.targetBaselineHash ?? '') : ''}`;
 		const list = groups.get(key);

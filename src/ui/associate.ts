@@ -6,7 +6,7 @@ import { PROTOCOL_ACTION } from './protocol';
  *
  * Windows 上不需要管理员权限：写 `HKCU\Software\Classes` 就够了。
  * 别的平台各有各的做法（macOS 要写 LaunchServices、Linux 看桌面环境），
- * 这里只做 Windows，其他平台在界面上给出手工指引。
+ * 本段代码只做 Windows，其他平台在界面上给出手工指引。
  *
  * 关键点：关联命令必须**调起 URI**（`obsidian://locally-save?path=%1`），
  * 而不是把文件路径直接丢给 `Obsidian.exe` —— 后者到不了插件（原因见 protocol.ts）。

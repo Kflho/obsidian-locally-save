@@ -107,7 +107,7 @@ export class ExportBundleModal extends Modal {
 			dropdown.selectEl.empty();
 			dropdown.addOptions(options);
 			// 选中的那份包已经不在目录里了：照样列出来并标一下 ——
-			// 悄悄跳回「最新」的话，用户会以为选的还是那一份
+			// 悄悄跳回「最新」的话，用户会以为选的还是那份内容
 			if (value !== '' && !(value in options)) {
 				dropdown.addOption(value, `完整备份 ${value}（这个目录里找不到这一个完整备份）`);
 			}
@@ -326,7 +326,7 @@ export class ExportBundleModal extends Modal {
 			return;
 		}
 		/**
-		 * **占住"正在写包"这把锁**（0.18.3）：手动导出过去不占，后台那趟 git 同步可以正好
+		 * **占住"正在写包"这把锁**（0.18.3）：手动导出过去不占，后台那次 git 同步可以正好
 		 * 在它写包的时候跑。`writeBundle` 是**直接写最终路径**的，同步里的 `git add -A`
 		 * 会把写到一半的包提交上去 —— 对端拉到就是一个坏包，而且会一直躺在远程仓库上。
 		 * 自动导出（`exportBundlesNow`）一直占着这把锁，手动这种方式补齐。
@@ -544,7 +544,7 @@ export class ApplyBundleModal extends Modal {
 		// ---------------------------------------------------------- 应用方式
 		// **没有可选项**（0.11 起）：完整备份与更新包都走严格同步 ——
 		// "应用完这个仓库就是包里的内容"是唯一一条能保证两边内容校验值立即一致的语义，
-		// 所以这一段只是一个说明，不是控件。
+		// 所以这一部分只是一个说明，不是控件。
 		contentEl.createEl('p', {
 			text: '应用方式：严格同步。包里的文件覆盖本电脑同名文件；本电脑多出的文件移到回收站；应用后仓库内容与包一致。',
 			cls: 'locally-save-hint',
@@ -753,7 +753,7 @@ export class ApplyBundleModal extends Modal {
 	 * 这是用户拍板的路线："有完整备份和对应更新包，信息就是全的，不管本机怎么改过都要能成功。"
 	 *
 	 * `baselineFile` 传了就是**按包声明的那份起点**对齐（界面上那个「按第 N 版镜像对齐」按钮），
-	 * 不传就是"我记的那一份"（老行为）。
+	 * 不传就是"我记的那份内容"（老行为）。
 	 */
 	private async forceRecover(file: string, baselineFile?: string): Promise<void> {
 		this.reportEl.empty();
@@ -994,7 +994,7 @@ export class ApplyBundleModal extends Modal {
 				+ `${(report.pendingDeletes ?? 0) > 0 ? `、${report.pendingDeletes} 个删除` : ''}`
 				+ '是其他电脑没有的，下次导出更新包会带上');
 		}
-		// 这个包的起点不是本机当前使用的这一份（但内容上我正好在它的路线上）：应用完我就接在它那份起点上
+		// 这个包的起点不是本机当前使用的这一份包（但内容上我正好在它的路线上）：应用完我就接在它那份起点上
 		if (report.baselineAdopted) {
 			line(`应用完你会完整备份是第 ${report.baselineAdopted.generation} 版那份完整备份上`
 				+ `（${report.baselineAdopted.hash}）；这个包就是从它算起`);
@@ -1185,7 +1185,7 @@ export class ApplyBundleModal extends Modal {
 				parts.push(`本电脑还有 ${owed} 个改动没发出去，下次导出更新包会带上`);
 			}
 
-			// 我这一半的去处：存下来的那一份**起点就是这份包送到的状态**，
+			// 我这一半的去处：存下来的那一份包**起点就是这份包送到的状态**，
 			// 所以我自己应用它＝把东西加回来，发给对方（他用同一个状态上）应用＝同理。
 			// 注意别说成"接在刚应用到的基准上"：**应用更新包不改变基准**（0.14 起只有完整备份会动它）
 			if (parked) {

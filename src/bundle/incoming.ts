@@ -25,7 +25,7 @@ export const MAX_FAILED_ATTEMPTS = 3;
 export const RETRY_FAILED_AFTER_MS = 10 * 60 * 1000;
 
 /**
- * 远程仓库上有没有**同一代、更晚导出**的包 —— 口径：**同一代只采用最新的那一份**
+ * 远程仓库上有没有**同一代、更晚导出**的包 —— 口径：**同一代只采用最新的那一份包**
  * （用户 2026-10-26 拍板："更新包只留最新的就行了"）。
  *
  * 2026-10-26 真机事故：两台机器各自导过第 563 版、内容不同（其中一份还带着一条临时笔记）。
@@ -372,7 +372,7 @@ export async function handleIncoming(
 		 * 「双向」：先问一句。取消就记一笔 dismissed —— 同一个包不再弹第二次
 		 * （用户刚刚亲手做过选择，再弹就是烦人；想应用还能从「打开同步包并应用…」手动来）。
 		 *
-		 * **他点了「应用」＝ 看过这份账了**，下面那条"会删文件就不动手"的保底**不能再用**：
+		 * **他点了「应用」＝ 看过这份账了**，下面那一项"会删文件就不动手"的保底**不能再用**：
 		 * 那份保底是给**没人问过**的自动路径准备的。这里是"问过了、用户选了应用"，
 		 * 再拦一次等于让他白点一下 —— 而且包被记成 `needs-review`、以后再也不会被挑出来，
 		 * 两边就永远差着一代（用户报告的"一台 108、一台 109，点同步都提示已经最新"）。
@@ -499,7 +499,7 @@ async function rememberDecision(
 		/**
 		 * 记不下不该让已经成功的应用看起来失败，但**必须留一条线索**：
 		 * 状态写不进去时同一个包会在下一个节拍（30 秒）重新被挑出来、再提示一遍 ——
-		 * 日志里没有这一条，就没人解释得清「一直提示收到同一个包」。
+		 * 日志里没有这一项，就没人解释得清「一直提示收到同一个包」。
 		 */
 		debugEvent('incoming.record-failed', { bundleId, note, file }, error);
 	}
@@ -538,7 +538,7 @@ export interface IncomingSweep {
  *   先应用旧的就等于把内容往回退一格）。
  *
  * 于是规则是：**同一份基准上，按源头分组，每个源头只取终点版本最大的那一份**；
- * 剩下的同源旧包记一笔"不用管"（它们的内容确实过时了）。不同源头的各自都要应用 ——
+ * 剩下的同源旧包记一笔"不用管"（这些包的内容确实过时了）。不同源头的各自都要应用 ——
  * 那装的是各自那一半改动，漏一份就丢数据。
  *
  * 每条路的安全边界（在 `handleIncoming` 里）：默认只自动应用不会动本机已有东西的更新包，
@@ -575,7 +575,7 @@ export async function sweepIncoming(
 
 	/** 本机现在当前的基准：只有"起点正好是它"的包收得下 */
 	let cursor = (await loadState(stateFile)).bundle?.fullHash ?? null;
-	/** 同一个源头里，哪一份是"最新"的那一份（其余同源旧包本次就作废） */
+	/** 同一个源头里，哪一份是"最新"的那一份包（其余同源旧包本次就作废） */
 	const sourceOf = (item: IncomingCandidate): string => item.bundle.header?.source?.copyId ?? item.bundleId;
 	const generationOf = (item: IncomingCandidate): number => item.bundle.header?.targetGeneration ?? 0;
 
@@ -590,7 +590,7 @@ export async function sweepIncoming(
 			const held = newest.get(sourceOf(item));
 			if (!held || generationOf(item) >= generationOf(held)) newest.set(sourceOf(item), item);
 		}
-		// 先应用版本小的那一份（内容往后走），多个源头时顺序稳定
+		// 先应用版本小的那一份版本（内容往后走），多个源头时顺序稳定
 		const chosen = [...newest.values()].sort((a, b) => generationOf(a) - generationOf(b))[0];
 		if (!chosen) break;
 		pending.splice(pending.indexOf(chosen), 1);
@@ -598,11 +598,11 @@ export async function sweepIncoming(
 		/**
 		 * 同一个源头、被它取代的那几份：**记一笔"不用管"就不再回头看了**。
 		 * 不记的话每 30 秒都会重新挑到它们（基准没变，它们看着仍然可以衔接），
-		 * 而它们的内容确实过时了 —— 更新的那一份是累积差量，把旧的说的全说了。
+		 * 而这些对象的内容确实过时了 —— 更新的那一份是累积差量，把旧的说的全说了。
 		 */
 		for (const item of mine) {
 			if (item === chosen) continue;
-			// 别的源头的"最新那一份"：留着，下一轮接着应用（那是另一台机器那一半改动）
+			// 别的源头的"最新那份内容"：留着，下一轮接着应用（那是另一台机器那一半改动）
 			if (newest.get(sourceOf(item)) === item) continue;
 			pending.splice(pending.indexOf(item), 1);
 			await rememberDecision(stateFile, item.bundleId, 'already', path.basename(item.bundle.file));
@@ -640,7 +640,7 @@ export async function sweepIncoming(
 	}
 
 	/**
-	 * **起点不是本机当前使用的这一份、但目标版本算出来一致的包**：也要能自动接。
+	 * **起点不是本机当前使用的这一份包、但目标版本算出来一致的包**：也要能自动接。
 	 *
 	 * 用户报告的现场：只拉那台误改了一行，对方（只推）导了一份"从旧完整备份到最新"的恢复包；
 	 * 只拉那台的起点已经被它自己导出的完整备份移走了 —— 按上面的"起点严格相等"永远挑不到它，

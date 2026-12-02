@@ -16,7 +16,7 @@ import { formatStamp } from '../utils/format';
  *
  * 只搬包，不搬库。git 在这里是货车：
  * - 谁用哪一份基准上、这个包能不能收，仍然由包头部说了算（`bundle/` 那套），
- *   这里一行都不碰那些判断；
+ *   本段代码一行都不碰那些判断；
  * - 合并永远只发生在"新增一个整文件 / 删掉一个整文件"上 ——
  *   包的文件名带随机位、内容写下就不改，所以两台机器同时操作也不会冲突。
  *
@@ -25,7 +25,7 @@ import { formatStamp } from '../utils/format';
  *
  * 0.16 起远程仓库可能是**别人仓库里的一个子目录**（比如 `kf-personal-data/locally-save`）。
  * 那种形态下这个模块的纪律更紧（细节见 `shelf.ts`）：
- * - 提交只处理远程仓库自己那一段（`git add -A -- .`，cwd 就在远程仓库里），绝不整仓 `add -A`；
+ * - 提交只处理远程仓库自己上一部分（`git add -A -- .`，cwd 就在远程仓库里），绝不整仓 `add -A`；
  * - **绝不 rebase、绝不 abort** 外层仓库的合并 —— 那里可能有用户的提交和正在做的事；
  *   对不齐就报错停下，让人来处理；
  * - 推的是外层仓库当前的**整个分支**（git 只能推分支），这一点界面上会写明。
@@ -50,7 +50,7 @@ export interface GitSyncReport {
 	head: string | null;
 	/** 本次是不是刚建了远程仓库（界面上要说一句"接上了"） */
 	createdShelf: boolean;
-	/** 远程仓库是外层仓库的子目录（提交/推送只涉及远程仓库那一段，但推的是整个分支） */
+	/** 远程仓库是外层仓库的子目录（提交/推送只涉及远程仓库上一部分，但推的是整个分支） */
 	hosted: boolean;
 }
 
@@ -112,7 +112,7 @@ export async function syncShelf(options: ShelfOptions): Promise<GitSyncReport> {
 	 * 记账的起点：**提交之后**的 HEAD。
 	 *
 	 * 取在提交之后的原因：本机刚写进包目录的东西（导出的包、回收站备份、"应用前先把改动存下来"
-	 * 那一份）不算法"从远程拉到"；把它们算进去，界面上就会说一句
+	 * 那份内容）不算法"从远程拉到"；把这些对象算进去，界面上就会说一句
 	 * 「已从 Git 远程接收 1 个同步包」—— 而远程那边没有本机的包（用户报告的现场：
 	 * 一台"没有更新包"，另一台却一直提示"收到你们的更新包"）。
 	 */
@@ -197,7 +197,7 @@ export async function pushWithRetry(
  * 以前这里反过来：磁盘上没了、HEAD 里还有的一律 `git checkout` 恢复回来，
  * 理由是"包弄乱了我会删，这时候要从远程重新拉最新的"。代价是**删不掉的包**：
  * 在资源管理器里删一份，下一轮 30 秒同步就把它变回来，远程和别的机器上还在，
- * 用户看到的就是"我删了它又出现了"（真机 2026-11-04，`320 → 650` 那份）。
+ * 用户看到的就是"我删了它又出现了"（真机 2026-11-04，`320 → 650` 那份内容）。
  *
  * 现在分成两件事：
  * 1. **先把 HEAD 里那份取回来、移到本机回收站**（`bundles-trash/<时间戳>/`）——
@@ -269,7 +269,7 @@ export interface ShelfRefreshReport {
  * 所以给它一个**明确的**出口：
  *
  * 1. `fetch` 远程；
- * 2. 子目录形态下先确认"本地多出来的提交只动远程仓库那一段、远程仓库之外没有未提交改动"
+ * 2. 子目录形态下先确认"本地多出来的提交只动远程仓库上一部分、远程仓库之外没有未提交改动"
  *    —— 不满足就报错，绝不动用户的其它文件；
  * 3. `reset --hard origin/<分支>`（只重置，不合并、不留冲突），清掉"主动撤下"记号；
  * 4. 返回新出现哪些包（界面接着说"新到 N 个包"）。
@@ -317,7 +317,7 @@ export async function refreshShelf(options: ShelfOptions): Promise<ShelfRefreshR
 }
 
 /**
- * 子目录远程仓库刷新前的闸门：**只同意丢掉"远程仓库那一段"的本地提交/改动**。
+ * 子目录远程仓库刷新前的闸门：**只同意丢掉"远程仓库上一部分"的本地提交/改动**。
  *
  * 外层是用户的仓库（可能还有别的项目在里面），`reset --hard` 会把整棵工作树对齐远程 ——
  * 只要有一笔提交或一处改动位于远程仓库之外，就不能替用户决定（报错，让他自己处理）。
@@ -344,7 +344,7 @@ async function assertCleanOutsideShelf(git: GitRunner, layout: ShelfLayout): Pro
 }
 
 /**
- * 闸门之二（**只有「刷新包」用**）：本地没推的提交**每一笔都只动远程仓库那一段**。
+ * 闸门之二（**只有「刷新包」用**）：本地没推的提交**每一笔都只动远程仓库上一部分**。
  *
  * 刷新是 `reset --hard origin/<分支>`：它会**丢掉**那些提交，所以必须确认丢的都是远程仓库上的包；
  * 动过远程仓库之外的一律拒绝（那些活不能替用户丢）。自动 rebase 不走这道闸 —— 它保留提交。
@@ -395,7 +395,7 @@ async function commitPending(git: GitRunner): Promise<{ commit: string; files: s
 }
 
 /**
- * 子目录形态的提交：**只提交远程仓库自己那一段**。
+ * 子目录形态的提交：**只提交远程仓库自己上一部分**。
  *
  * cwd 就在远程仓库里，所以 `-- .` 正好圈住它；`commit` 也带同一个 pathspec，
  * 外层仓库里用户自己暂存的文件不会被同时提交进去。
@@ -448,7 +448,7 @@ async function fetchRemote(git: GitRunner, branch: string): Promise<FetchOutcome
  * 独立远程仓库：能快进就快进 → 不行就 rebase（线性、不留合并提交）→ 再不行 merge。
  *
  * **子目录形态（0.16.6 起）**：快进不行时，先过一道闸 ——
- * 本地没推的提交**全都在远程仓库那一段**、而且远程仓库之外没有未提交改动 → 做一次**限定范围的 rebase**；
+ * 本地没推的提交**全都在远程仓库上一部分**、而且远程仓库之外没有未提交改动 → 做一次**限定范围的 rebase**；
  * 遇到"两边改了同一个文件"或者动了远程仓库之外的东西，一律**报错不动**（那是用户的仓库，
  * 插件不替他 reset / 合并）。用户的原话："两边同时改，改完就推不过去，一直卡着" ——
  * 远程仓库上两边各写各的包、各写各的对表文件，本来就不该卡死。
@@ -487,12 +487,12 @@ async function mergeFetched(git: GitRunner, layout: ShelfLayout | null): Promise
 /**
  * 子目录远程仓库的"限定范围对齐"：闸门过了才 rebase，否则把原因原样报出去。
  *
- * 闸门（`assertOnlyShelfLocalChanges`）：本地没推的提交**每一笔都只动远程仓库那一段**，
+ * 闸门（`assertOnlyShelfLocalChanges`）：本地没推的提交**每一笔都只动远程仓库上一部分**，
  * 远程仓库之外没有未提交改动。少一条都说明外层仓库里有用户自己的活，插件不能替他重写历史。
  */
 async function alignHostedShelf(git: GitRunner, layout: ShelfLayout): Promise<void> {
 	// 只要求"远程仓库之外没有**未提交**的改动"：rebase 要一棵能动的树。
-	// **已提交**的改动（哪怕在远程仓库之外）不拦 —— rebase 会把它们接着演下去，冲突就 abort，
+	// **已提交**的改动（哪怕在远程仓库之外）不拦 —— rebase 会把这些仓库接着演下去，冲突就 abort，
 	// 用户的活不会丢。0.16.8 之前这条收得太窄，把"两台机器各改各的其它文件"也判成越界，
 	// 结果正常分叉永远同步不过去（对面报的就是这个）。
 	await assertCleanOutsideShelf(git, layout);
@@ -829,7 +829,7 @@ async function publishSingle(
 		const push = await git(['push', '--porcelain', lease, '-u', 'origin', `HEAD:refs/heads/${branch}`], true);
 		if (push.code === 0) return { commit: sha, pushed: true };
 		if (attempt === 1) throw gitFailure('把包推到远程', push);
-		// 被别的机器抢先：取回远程那份，再压一次
+		// 被别的机器抢先：取回远程那份内容，再压一次
 		const fetched = await fetchRemote(git, branch);
 		if (fetched.kind !== 'fetched') throw gitFailure('把包推到远程', push);
 		const theirs = await treeOf(git, 'FETCH_HEAD');
@@ -889,7 +889,7 @@ async function listBundlePaths(dir: string, trashDir?: string | null): Promise<S
  *
  * 节拍靠它判断"要不要现在执行一次同步"：本机刚留了包 → 脏 → 下一个 30 秒就提交 + 推送。
  * 独立远程仓库用整仓 `status`（被 `.git/info/exclude` 挡住的完整备份、回收站不会让它变脏）；
- * 子目录形态只看远程仓库自己那一段 —— 外层仓库里用户改了别的文件，不该让插件一直"以为有活干"。
+ * 子目录形态只看远程仓库自己上一部分 —— 外层仓库里用户改了别的文件，不该让插件一直"以为有活干"。
  */
 export async function shelfIsDirty(options: ShelfOptions): Promise<boolean> {
 	const dir = path.resolve(options.dir);

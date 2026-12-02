@@ -76,7 +76,7 @@ interface RingRef {
  *
  * 从前这一步由 `bundle/points.ts` 提供（它还会把"链条上的点"物化出来）。
  * 0.14 起点只有完整备份了，合并要的只是**包与包之间的首尾关系**（谁的目标版本 ＝ 谁的起点），
- * 就地扫一遍就够 —— 同一个校验值只保留一份（两台机器可能各导过一份一模一样的目标版本）：留最近写的那份。
+ * 就地扫一遍就够 —— 同一个校验值只保留一份（两台机器可能各导过一份一模一样的目标版本）：留最近写的那份版本。
  */
 async function listRings(baseDir: string, lineage: string): Promise<RingRef[]> {
 	const byHash = new Map<string, RingRef>();
@@ -135,7 +135,7 @@ export async function planBundleMerges(
 	const longest = new Map<string, MergePlan>();
 	for (const start of refs) {
 		/**
-		 * 从这一点往后能接上的那组环节 —— **含它自己这一环**（它就是"从这一点出发"的那一环）。
+		 * 从这一点往后能接上的那组环节 —— **含自身这一环**（它就是"从这一点出发"的那一环）。
 		 *
 		 * 实际出现过：这里曾经只收"后继的那几环"，段首那一环自己反倒被丢掉，于是
 		 * 报出来的区间整体偏一环；手里只有两环时（用户报告的「39 到 54、54 到 55 合不上」）
@@ -315,13 +315,13 @@ export async function mergeBundleGroup(options: MergeOptions, plan: MergePlan): 
 	const targetGeneration = last.header.targetGeneration;
 	const stateId = last.header.stateId ?? null;
 	const vault = first.header.vault || options.vaultName || 'vault';
-	/** 这一路经过的那几个中间点（不含起点与目标版本）：仍使用它们面的机器照样收得下 */
+	/** 这一路经过的那几个中间点（不含起点与目标版本）：仍使用这些版本面的机器照样收得下 */
 	const viaHashes = links
 		.slice(0, -1)
 		.map(link => link.header.targetBaselineHash)
 		.filter((hash): hash is string => typeof hash === 'string' && hash.length > 0);
 
-	/** 同一环已经有一份了（以前合过 / 手工导过）：直接用那一份，不再重复写 */
+	/** 同一环已经有一份了（以前合过 / 手工导过）：直接用那份内容，不再重复写 */
 	const existing = await findRing(options.outDir, plan.anchorHash, plan.targetHash);
 	let file = existing;
 	let reused = existing !== null;
@@ -349,7 +349,7 @@ export async function mergeBundleGroup(options: MergeOptions, plan: MergePlan): 
 				targetGeneration,
 				...(first.header.baselineHash ? { baselineHash: first.header.baselineHash } : {}),
 				// 起点是不是"真的一份完整备份"也**从段首那一环继承**（见 `BundleHeader.baseFullBundle`）：
-				// 段首那一环的起点要是合成的（"应用前先把本机改动存成包"那一份），
+				// 段首那一环的起点要是合成的（"应用前先把本机改动存成包"那一份包），
 				// 合出来的这一份也不能自称起点是真点 —— 接收方据此决定"要不要把基准接到它上面"
 				...(first.header.baseFullBundle === true ? { baseFullBundle: true } : {}),
 				...(plan.targetHash ? { targetBaselineHash: plan.targetHash } : {}),
@@ -423,7 +423,7 @@ function safeName(name: string): string {
 }
 
 /**
- * **同一份起点、同一形态、同一台机器导的几份包：只留最新那一份**（0.18.2）。
+ * **同一份起点、同一形态、同一台机器导的几份包：只留最新那一份包**（0.18.2）。
  *
  * 用户报告的现场："之前生成了很多相邻代数的更新包，按道理都要删掉只保留最新的，
  * 点合并相邻包也没有生效" —— 点合并没反应是对的：`planBundleMerges` 只处理
@@ -432,9 +432,9 @@ function safeName(name: string): string {
  *
  * 兄弟包之间本来就有取代关系：更新包是"自起点那份完整备份累积"的，新的把旧的全说了。
  * 平时这件事由导出时的 `removeSupersededChanges` 做（导新包时同时清旧的）；
- * 这里给一个**随时可点**的出口，判据与它一致，但不需要先导一份新包：
+ * 本段代码给一个**随时可点**的出口，判据与它一致，但不需要先导一份新包：
  *
- * - 只处理**我导的**（`source.copyId` 是我）：别的机器导出的那一份，装的是**它那一半改动**，删了就丢；
+ * - 只处理**我导的**（`source.copyId` 是我）：别的机器导出的那份内容，装的是**它那一半改动**，删了就丢；
  * - 同一组按「起点校验值 ＋ 形态 ＋ 差分更新包的终点」分（送到不同完整备份的差分更新包各自有用）；
  * - **回退环**（目标版本号 ≤ 起点号）不动：那是这条线上唯一一份"往回走"的说明；
  * - 留最新＝目标版本版本最大的；同号时留导出时间更晚的；

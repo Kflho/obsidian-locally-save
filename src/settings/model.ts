@@ -12,7 +12,7 @@ import { toNative } from '../utils/paths';
  * **包放在哪 / 什么时候自动导出**。
  */
 
-/** 日志级别：控制台里输出多少（见 src/utils/log.ts） */
+/** 日志级别：控制台里输出多少（见 log.ts） */
 export const LOG_LEVELS = ['silent', 'error', 'debug'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
@@ -334,7 +334,7 @@ export function settingsFrom(data: unknown): PluginSettings {
 	 *
 	 * 老用户的包默认就放在 `<目标文件夹>/.lsave/bundles` —— 把「同步包文件夹」
 	 * 迁移成这个路径：包还在原处，用户不必重新找一遍。自己填过包目录的照旧不动。
-	 * 两个老字段留在旧 `data.json` 里不读即可（`settingsFrom` 不会把它们带进内存）。
+	 * 两个老字段留在旧 `data.json` 里不读即可（`settingsFrom` 不会把这些字段带进内存）。
 	 */
 	const legacyTarget = coerceText(raw.targetDir).trim();
 	const rawBundleDir = coerceText(raw.bundleDir, DEFAULT_SETTINGS.bundleDir);

@@ -44,7 +44,7 @@ import type { ConflictStrategy, FileRecord, Inventory, SyncAction } from '../syn
  *
  * `normal` 档在比对结果之上再修三个细节：
  * 1. 本地这份是**我以前发过的中间版本**（`entry.history`）→ 不是本地改动，直接覆盖；
- * 2. 本地这份**比包还旧**（没有 base 可比时）→ 那是旧副本，直接覆盖；
+ * 2. 本地这份包**比包还旧**（没有 base 可比时）→ 那是旧副本，直接覆盖；
  * 3. 其余"两边都改过"的，才真的留冲突副本（进回收目录的「冲突」文件夹）。
  *
  * **更新包里"本地有、包里没有"不等于对方删了它**（它只装变过的文件）：删除只处理
@@ -220,7 +220,7 @@ export interface ApplyReport {
 		created: number;
 		entryCount: number;
 		deletedCount: number;
-		/** 包里带着的空文件夹总数（有文件的目录不算，它们会随文件写入被顺带建出来） */
+		/** 包里带着的空文件夹总数（有文件的目录不算，这些包会随文件写入被顺带建出来） */
 		emptyDirCount: number;
 		payloadBytes: number;
 	};
@@ -286,7 +286,7 @@ export interface ApplyReport {
 	 * 严格档（「严格同步」）下"本地多出来、要移到回收目录"的文件数。
 	 *
 	 * 它也算在 `deletes` 里（通知里报的总数要一致），单独拎出来是为了让界面说清楚：
-	 * "删 3 个"里有 2 个是我自己新建的、包里送到的状态里没有它们。
+	 * "删 3 个"里有 2 个是我自己新建的、包里送到的状态里没有这些包。
 	 */
 	localExtras: number;
 	/**
@@ -310,7 +310,7 @@ export interface ApplyReport {
 	 * `null` ＝ 这台机器还没有基准（没应用过完整备份），算不出来。
 	 */
 	pendingChanges: number | null;
-	/** 同上，但我这边删掉、对方还留着的（回传包会给它们一份删除清单） */
+	/** 同上，但我这边删掉、对方还留着的（回传包会给这些包一份删除清单） */
 	pendingDeletes: number | null;
 	/** 同步程度：已一致 / 总条目（0–100） */
 	syncPercent: number;
@@ -356,7 +356,7 @@ export type ApplyAction =
 	 * `sourceFile` / `sourceInfo` 不填 ＝ 内容取自**当前这份包**。
 	 * 只有「接上后续基准」（`baselineAnchor`）那种方式会填：那时"对方那一点"＝
 	 * 包里声明的**起点完整备份** ＋ 这个包的条目，有些路径的内容只在完整备份里
-	 * （我仍在使用更旧的一份上，缺的正是那一段）。
+	 * （我仍在使用更旧的一份上，缺的正是上一部分）。
 	 */
 	| { kind: 'write'; path: string; entry: BundleEntry; backup?: boolean; sourceFile?: string; sourceInfo?: BundleInfo }
 	/** 删掉本地的这个文件（对方删了它，或强制一致时"包里没有它"） */
@@ -395,8 +395,8 @@ export interface ApplyPlan {
 	 * **应用之前我这边内容的内容**（计划时定下：`state.bundle.files` 当时的内容）。
 	 *
 	 * 包里的条目就是**接在它上面**的 —— 严格镜像算"包送到的状态"（`kept`）、
-	 * `checkAncestor` 那条"算一遍目标版本"、以及"应用前先把我这边的改动存成包"
-	 * （`parkLocalChangesFor` 的起点），用的都是这一份。
+	 * `checkAncestor` 那一项"算一遍目标版本"、以及"应用前先把我这边的改动存成包"
+	 * （`parkLocalChangesFor` 的起点），用的都是这份内容。
 	 *
 	 * **不是本机当前使用的那份完整备份**（`fullFiles`）：0.14 起两者会不一样 ——
 	 * 更新包不推进基准，"本机当前使用的那份完整备份"因此会比我的内容旧。拿旧的那一份当底，
@@ -418,7 +418,7 @@ export interface ApplyPlan {
 	/**
 	 * **应用完我就接在这个包的起点上**（它头部报的那一份完整备份）—— `null` ＝ 基准不动。
 	 *
-	 * 什么时候要动：这个包的起点**不是本机当前使用的这一份**（`checkAncestor` 里"算一遍目标版本一致"
+	 * 什么时候要动：这个包的起点**不是本机当前使用的这一份包**（`checkAncestor` 里"算一遍目标版本一致"
 	 * 那条例外放行的），而我的新内容确实就是"它那份起点 ＋ 这个包"。内容既然是从它长出来的，
 	 * 那才是我该使用的点 —— 两边这才回到同一份完整备份上，下一次互发的包直接收得下，
 	 * 不必每次都靠"算一遍目标版本"兜着。
@@ -443,7 +443,7 @@ export interface ApplyPlan {
 		file: string;
 		hash: string;
 		generation: number | null;
-		/** 本机相对起点多出来 / 改过的路径（本次会保留它们） */
+		/** 本机相对起点多出来 / 改过的路径（本次会保留这些对象） */
 		localChanges: string[];
 	} | null;
 	/**
@@ -523,7 +523,7 @@ export interface ApplyResult {
 	stateId: StateIdRecord;
 	/**
 	 * 跟包里那个编号比出来的结论：`match` ＝ **两边文件内容一致**；
-	 * `mismatch` ＝ 还有差别（多半是我这边有对方没有的改动，就是那笔"欠回传"）；
+	 * `mismatch` ＝ 还有差别（多半是我这边有对方没有的改动，就是那一项"欠回传"）；
 	 * `unknown` ＝ 对方那个包没记编号（旧版本导的）。
 	 */
 	stateIdCompare: StateIdCompare;
@@ -551,7 +551,7 @@ export interface ApplyResult {
 	 *
 	 * 用户报过好几次"应用完提示编号还差一点"，而报告里只有一句结论 ——
 	 * 到底多出来什么、缺了什么，谁也看不出来（真机上排查全靠肉眼 diff 整个库）。
-	 * 这里把两边的清单直接摊开：多出来的路径、缺的路径、大小/内容不一样的路径，
+	 * 本段代码把两边的清单直接摊开：多出来的路径、缺的路径、大小/内容不一样的路径，
 	 * 以及**其中有多少是被本机排除规则挡住的**（两台机器的 `excludePatterns` 不一致时，
 	 * 编号永远不一致，而计划一条失败都不会报）。
 	 */
@@ -579,7 +579,7 @@ type AncestorCheck =
 	| { ok: true; kind: 'first' | 'full' | 'update'; viaLanding?: boolean }
 	/**
 	 * 拒绝。`missingBaseline` ＝ **这个包自己声明了起点**、而那份完整备份跟我记的基准不是同一份：
-	 * 调用方据此去包目录里找那一份（`resolveAnchor`），找得到就能"按包的起点对齐"。
+	 * 调用方据此去包目录里找那一份包（`resolveAnchor`），找得到就能"按包的起点对齐"。
 	 */
 	| { ok: false; message: string; missingBaseline?: string };
 
@@ -652,7 +652,7 @@ function listingOfFullHeader(header: BundleHeader): Record<string, FileRecord> {
  * - 我这边 ＝ 当前扫描；
  * - 对方 ＝ **那份完整备份的整份内容** ＋ 包的条目 − 包里点名的删除。
  *
- * 于是"我仍在使用 112 的那些文件"会被对方那份 320 的内容补上，而"112 之后我自己改的"
+ * 于是"我仍在使用 112 的那些文件"会被对方那份文件 320 的内容补上，而"112 之后我自己改的"
  * 会被保留 —— 既不需要先镜像一遍，也不会把本机改动扫进回收目录。
  *
  * 反过来（包的起点比我还早）不能这样合并：那是"往回走"，会把已经存在的东西按旧版本盖回去。
@@ -748,7 +748,7 @@ function resolveAnchor(
  * 算出来的校验值等于包头部报的 `targetBaselineHash` → 应用完正好变成对方那一点。
  *
  * 同一个判据两处用：`checkAncestor`（应用前放行）与 `incoming.ts`（自动接收时，
- * 起点不是本机当前使用的这一份、但目标版本一致的恢复包也要能接）。**只读、只看头部与状态记录**，
+ * 起点不是本机当前使用的这一份包、但目标版本一致的恢复包也要能接）。**只读、只看头部与状态记录**，
  * 不扫仓库 —— 自动接收每 30 秒都要执行，不能因为一个候选就扫一遍整库。
  * 有 `moves` 的包这里算不出移动（与 `checkAncestor` 的口径一致）：恢复包用 `noMoves` 导，
  * 避免带着移动来采用这种方式。
@@ -818,7 +818,7 @@ function checkAncestor(state: PluginState, header: BundleHeader): AncestorCheck 
 		 *
 		 * 用 `files`（我这边现在的内容）而不是 `fullFiles`（本机当前使用的那份完整备份）：0.14 起两者会不一样 ——
 		 * 我可能应用过对方从同一份完整备份导出的上一份更新包，内容已经更新，
-		 * 而严格档算"送到什么状态"用的正是 `files` 那一份（见上面 `baseline` 那段）。两边要一致。
+		 * 而严格档算"送到什么状态"用的正是 `files` 那一份状态（见上面 `baseline` 那段）。两边要一致。
 		 *
 		 * 光有 `viaHashes` 还不够（用户实测）的原因：**中间隔了一份完整备份**之后，
 		 * 旧的那些环会被那份完整备份清掉（`removeSupersededChanges`：完整清单取代老环），
@@ -833,7 +833,7 @@ function checkAncestor(state: PluginState, header: BundleHeader): AncestorCheck 
 		 *
 		 * 更新包是从**某一份完整备份**往外延伸的累积差分，"起点里有、包里没提到"不算被删 ——
 		 * 可一旦起点跟本机当前使用的不是同一份，这条前提就没了：本机大量文件会被当成
-		 * "对方删过它们"（用户报过的"删除一万个"）。所以不猜着合。
+		 * "对方删过这些对象"（用户报过的"删除一万个"）。所以不猜着合。
 		 */
 		const at = state.bundle?.fullGeneration !== null && state.bundle?.fullGeneration !== undefined
 			? `（第 ${state.bundle.fullGeneration} 版${state.bundle.fullFile ? ` · 来自 ${state.bundle.fullFile}` : ''}）`
@@ -1166,7 +1166,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 		 * 移动过去的文件尤其明显：包里只有一条 `move`、不带内容，记录一换就被删掉，
 		 * 下一轮再报"目标已经存在 / 跟对方还差一点"（真机复现过）。
 		 *
-		 * 只拉那台真正要额外做的是**恢复本机误改**（下面 `restore` 那一段）：
+		 * 只拉那台真正要额外做的是**恢复本机误改**（下面 `restore` 上一部分）：
 		 * 目标点 ＝ 这份记录 ＋ 包里的条目 − 点名删除，不一致基准的部分从完整备份恢复。
 		 *
 		 * **接上后续基准**时换成包的起点清单（`anchor.listing`）：本次的目标版本 ＝
@@ -1367,7 +1367,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 				//
 				// **接上后续基准**是第三种情况：对方那一点 ＝ 起点完整备份 ＋ 这个包，
 				// 那里没有它，就说明它是在"本机当前使用的旧基准 → 包声明的起点"之间被删掉的 ——
-				// 那一段内容本来就在这份包里，按它对齐就得跟着删（否则永远仍使用旧内容）。
+				// 上一部分内容本来就在这份包里，按它对齐就得跟着删（否则永远仍使用旧内容）。
 				const item = deletedItems.get(action.path);
 				const deletable = header.mode === 'full'
 					|| item !== undefined
@@ -1449,7 +1449,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	//
 	// 两台机器互相发更新包时，每台只握着改动的一半：接收对方这包之后，
 	// 我这边的改动得自己导出来发回去（"回传包"），对方才补得齐。
-	// 这里先算清楚"属于我的那部分"有多少，界面上应用前就告诉用户 ——
+	// 本段代码先算清楚"属于我的那部分"有多少，界面上应用前就告诉用户 ——
 	// 不然用户只能对着两边都是"各半"的文件夹猜（用户问过：数据会不会缺）。
 	let pendingChanges = 0;
 	let pendingDeletes = 0;
@@ -1539,12 +1539,12 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 * 空目录也是内容的一部分，所以"哪些目录该在"只能由**那一点**说了算：
 	 * - 包里的空文件夹（导出方的全部空文件夹，不是增量）＋ 条目的上级目录；
 	 * - 那一点上**还留着的文件**的上级目录 —— 那些文件自基准以来没动过、不在包条目的名单里，
-	 *   但它们的目录同样是那一点的内容（本地也就有）。
+	 *   但这些目录的目录同样是那一点的内容（本地也就有）。
 	 * - 被点名的删除要划掉：它的目录要是空了、导出方也没留着，那这一点上就没有它了。
 	 *
 	 * 底稿是**这个包送到的那一点**（`deliveredFiles`，上面已经算好：我这边内容的内容
 	 * ＋ 条目 − 点名删除，移动会把路径换过去），不是"本机当前使用的那份完整备份" ——
-	 * 同一件事只能有一份算法（跟 `checkAncestor` 那条"算一遍目标版本"、严格档的删除收尾对齐），
+	 * 同一件事只能有一份算法（跟 `checkAncestor` 那一项"算一遍目标版本"、严格档的删除收尾对齐），
 	 * 否则早先几份更新包带来的文件会从"这一点"上凭空消失、它们的目录会被当成多余的去删。
 	 */
 
@@ -1552,7 +1552,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 * **移动/改名操作**（包版本 2）：包里没有这些文件的内容，接收方直接改名。
 	 *
 	 * 硬前提：源文件必须还在、且与我记录的版本一致（`size + mtime`），目标不能已存在。
-	 * 缺一条就**整包拒绝**（不是跳过这一条）—— 包里没有内容，硬做只会落一个错误的状态。
+	 * 缺一条就**整包拒绝**（不是跳过这一项）—— 包里没有内容，硬做只会落一个错误的状态。
 	 * 自动接收那种方式会把它当成"要人看"，不会动手。
 	 */
 	const moveActions: ApplyAction[] = [];
@@ -1600,7 +1600,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 		}
 		/**
 		 * 磁盘上这份是不是包里那条移动记着的版本（导出端对文件移动会带 `size` / `mtime`）。
-		 * 用来区分"源还是要搬的那一份"与"旧路径后来又被建了一个新的"。
+		 * 用来区分"源还是要搬的那份内容"与"旧路径后来又被建了一个新的"。
 		 */
 		const sameMoveRecord = (record: FileRecord, spec: BundleMove): boolean => spec.size !== undefined
 			&& record.size === spec.size
@@ -1659,7 +1659,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			const caseRename = caseOnly(from, move.to);
 			const targetTaken = !caseRename && await pathExists(toAbs);
 			/**
-			 * **源不是我记录里的那一份**、也不像包记录的版本 → 这个路径是后来新建的
+			 * **源不是我记录里的那一份包**、也不像包记录的版本 → 这个路径是后来新建的
 			 * （累积包里同一条移动会一直带着，接收方早搬过、又在旧名字下写了新东西）。
 			 * - 目标已经在 → 这条移动早做完了：跳过（新内容是条目 / 完整备份的事）；
 			 * - 目标也不在 → 搬不了：包里只有一条改名、没有内容，说不清该把谁移动过去。
@@ -1689,8 +1689,8 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			/**
 			 * **源和目标同时在，不一定是冲突**：累积更新包里同一条移动会一直带着，
 			 * 接收方上一份包里已经搬过、旧路径后来又新建了（用户报告的
-			 * 「改名之后又在旧名字下写了一篇新笔记」）。上面的"源不是记录里那一份"
-			 * 已经跳过了新建的源；走到这里说明源就是要搬的那一份，目标真占着 →
+			 * 「改名之后又在旧名字下写了一篇新笔记」）。上面的"源不是记录里那一份记录"
+			 * 已经跳过了新建的源；走到这里说明源就是要搬的那份内容，目标真占着 →
 			 * 严格档以包为准：把目标那份移到回收目录的「冲突」再搬；合并档拒绝。
 			 */
 			let replace = false;
@@ -1856,7 +1856,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			}
 		}
 
-		/** 源里的文件得是原来那一份（改过就停下，包里没有内容可以覆盖） */
+		/** 源里的文件得是原来那一份包（改过就停下，包里没有内容可以覆盖） */
 		for (const file of sourceUnder) {
 			if (movedTo.has(file)) continue; // 前面那一跳搬过来的：已经按包记录核对过一次
 			const disk = plannedFiles.get(file);
@@ -1943,7 +1943,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 			const pointRecord = deliveredFiles[toPath];
 			const targetRecord = plannedFiles.get(toPath);
 			if (targetRecord) {
-				// 目标已经是"点上那一版"（点上没记录时：目标就是先到的那一份，留着它）
+				// 目标已经是"点上那一版"（点上没记录时：目标就是先到的那一份记录，留着它）
 				if (!pointRecord || sameRecord(targetRecord, pointRecord, TOLERANCE)) continue;
 				moveReplacements++;
 				replacedTargets.push({ path: toPath, dir: false });
@@ -2024,7 +2024,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 	 * 新建的，而 `temp` 在上一份包之后变空了、又在 `state.bundle.dirs` 里，于是被排进
 	 * "该删的空文件夹"；写完新文件之后 `temp` 里已经有 `verify-017`，`rmdir` 当然失败 →
 	 * `effects.ok = false` → 接收层无需变更一次**强制回退**（真机日志里那次 `recovered: true`）。
-	 * 目录是**内容**：只要它底下（任意深度）有本次送到的文件，它自己就得留着。
+	 * 目录是**内容**：只要它底下（任意深度）有本次送到的文件，自身就得留着。
 	 */
 	const deliveredDirs = new Set<string>(header.emptyDirs ?? []);
 	for (const file of Object.keys(deliveredFiles)) {
@@ -2258,7 +2258,7 @@ export async function planBundleApply(options: ApplyOptions): Promise<ApplyPlan>
 /**
  * **把包声明的起点倒推出来**（清单层面）—— 见 `ApplyPlan.adoptBaseline`。
  *
- * 倒推方法：拿"应用完我这边该有的内容"（目标版本），把包里**点名过**的路径换回它自己带的
+ * 倒推方法：拿"应用完我这边该有的内容"（目标版本），把包里**点名过**的路径换回自身带的
  * `base` 版本（条目与点名删除都带着）、点名的删除按 `base` 加回来 —— 得到的正是
  * **对方导出时当前使用的那个版本**（更新包的每个 `base` 一律取自那份完整备份的清单，见 `export.ts`）。
  *
@@ -2303,10 +2303,10 @@ interface BaselineBundleSource {
 }
 
 /**
- * **移动的源停在某个中间路径上时，识别出那一条**（0.17）。
+ * **移动的源停在某个中间路径上时，识别出那一项**（0.17）。
  *
  * 出现这种情况的原因：更新包只留"基准 → 现在"这一条移动；接收方如果应用过
- * **中间那一份**包（或者手工搬过），文件现在就躺在某个中间路径上 —— 那个路径在
+ * **中间那一份包**包（或者手工搬过），文件现在就躺在某个中间路径上 —— 那个路径在
  * `header.deleted` 里点着名（累积删除清单），盘上却还在。
  *
  * 判据只有一条：**记录完全一致**（大小 + 修改时间在容差内；文件移动还带 `size/mtime`），
@@ -2337,7 +2337,7 @@ function aliasSourceForFile(
 }
 
 /**
- * **目录移动的源仍使用某个中间目录时，识别出那一条**（0.17）。
+ * **目录移动的源仍使用某个中间目录时，识别出那一项**（0.17）。
  *
  * 与文件那条同理，判据换成整棵子树：起点清单里 `from/` 底下每一条相对路径，
  * 在候选前缀下都得有一条**记录一致**的文件；候选前缀从"盘上那些不在目标版本里的路径"里凑出来。
@@ -2423,7 +2423,7 @@ function baselineSearchDirs(options: ApplyOptions): string[] {
  * 用户可能把包改过名、移过目录，按名字找必然找不到；而校验值是包里清单算出来的，
  * 换个名字也还是它。找不到返回 null（调用方决定是报错还是走别的路）。
  *
- * 两处用它：`findBaselineBundle`（"本机当前使用的这一份"）、`resolveAnchor`（"**包声明的**那一份"）。
+ * 两处用它：`findBaselineBundle`（"本机当前使用的这一份包"）、`resolveAnchor`（"**包声明的**那一份包"）。
  */
 function findFullBundleByHash(options: ApplyOptions, hash: string | null): BaselineBundleSource | null {
 	if (!hash) return null;
@@ -2509,7 +2509,7 @@ async function readBaselineOverride(override: { file: string }): Promise<Baselin
 /**
  * 包里"有哪些目录"：记着的空文件夹 ＋ 每个条目的上级目录。
  *
- * 后者不必逐个记 —— 它们会随着文件写入被 `ensureDir` 顺带建出来，
+ * 后者不必逐个记 —— 这些文件会随着文件写入被 `ensureDir` 顺带建出来，
  * 但判断"本地这个空目录是不是包里没有"时得能算出来。
  */
 function dirsInBundle(header: BundleInfo['header']): Set<string> {
@@ -2645,7 +2645,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 					/**
 					 * 它可能**已经被这次应用里的前一个动作移走了**：完整备份镜像时，
 					 * "本地这里是个同名文件夹、包里是个文件"会让 write 动作把整个文件夹移到回收目录，
-					 * 而计划里同时还有"删掉那个文件夹里的文件"这条（两者说的是同一批东西）。
+					 * 而计划里同时还有"删掉那个文件夹里的文件"这一项（两者说的是同一批东西）。
 					 * 源文件已经不在就别再当成失败 —— 它是被**同一个操作**处理掉的，
 					 * 东西在回收目录里好好的（以前这里会多报一条 ENOENT，看着像出错）。
 					 */
@@ -2773,7 +2773,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 	 *
 	 * 所以：**应用任何包之后，直接采纳包说的那一代**。应用完我的内容就等于那份包，
 	 * 状态相同 → 版本必须相同 —— 两边一台一台对下去，同一个内容永远是同一个号，
-	 * 这样"两边都报第 46 版"才说明它们确实一样。
+	 * 这样"两边都报第 46 版"才说明这些对象确实一样。
 	 *
 	 * 以前这里是 `Math.max`（"只增不减"），依据的是"这份副本见过这条分支的哪些版本"：
 	 * 于是同一份内容在两台机器上会报出不同的版本号（一台 46、另一台 50），
@@ -3078,7 +3078,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 	 * - **更新包**（送到"最新状态"）：**基准不动** —— 它只是"从本机当前使用的这份完整备份往外长的一层"。
 	 *   内容那一半照旧前进（`files` / `history` / `dirs` / 版本 / 内容校验值），
 	 *   所以下一个包还是从同一份完整备份往外算（累积语义），这一点是"回传对方直接收得下"的关键。
-	 * - **例外：这个包的起点不是本机当前使用的这一份**（`plan.adoptBaseline`，`checkAncestor` 那条
+	 * - **例外：这个包的起点不是本机当前使用的这一份包**（`plan.adoptBaseline`，`checkAncestor` 那一项
 	 *   "算一遍目标版本一致"放行的）→ 基准跟着它走。内容上我的新状态就是"它那份起点 ＋ 这个包"，
 	 *   再把我留在一个它没有的旧点上，两边就永远不一致（下一次还要靠"算一遍目标版本"兜着），
 	 *   我一导出更新包又变成"从我那个旧点算起的整库回声"。
@@ -3159,7 +3159,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 				fullGeneration: adopt.generation,
 				fullHash: adopt.hash,
 				/**
-				 * 记得住包文件就记（「按包的起点对齐」那一趟：它确实在本机）——
+				 * 记得住包文件就记（「按包的起点对齐」上次处理：它确实在本机）——
 				 * 之后"恢复本机改动"`findBaselineBundle` 按名字就能找到它。
 				 * 从头部与 `base` **倒推**出来的那种（`startPointOf`）不在本机 → 如实留空。
 				 */
@@ -3429,7 +3429,7 @@ async function collectApplyProblems(
 				break;
 			}
 			case 'delete': {
-				// 走磁盘问：清单里看不见被排除规则挡住的东西，删除动作却真的会碰它们
+				// 走磁盘问：清单里看不见被排除规则挡住的东西，删除动作却真的会碰这些规则
 				if (await pathExists(abs(action.path))) note(`${action.path}：要删的文件还在`);
 				break;
 			}
@@ -3471,7 +3471,7 @@ export async function recoverToBaselineAndApply(options: ApplyOptions): Promise<
 	const state = await loadState(options.stateFile);
 	/**
 	 * **对齐所用的完整备份**：
-	 * - 平时 ＝ "本机当前使用的这一份"（`state.bundle.fullHash`，`findBaselineBundle`）；
+	 * - 平时 ＝ "本机当前使用的这份内容"（`state.bundle.fullHash`，`findBaselineBundle`）；
 	 * - 传了 `baselineOverride` ＝ **包自己声明的那一份起点**（`planBundleApply` 抛的
 	 *   `baselineReset` 里带出来的）—— 现场是"我记的基准是老遗留，包里写的那个起点才是我该使用的"。
 	 */

@@ -30,7 +30,7 @@ export const BUNDLE_TRAILER_MAGIC = Buffer.from('LSAVEEND', 'utf8');
 export const BUNDLE_FORMAT = 'locally-save-bundle';
 /**
  * 最高支持的包版本。**版本 2 才允许出现 `moves`**：
- * 旧插件读到 v2 必须明确拒绝（`header.version > BUNDLE_VERSION` 那条），
+ * 旧插件读到 v2 必须明确拒绝（`header.version > BUNDLE_VERSION` 那一项），
  * 否则它会把"移动操作"当成"这些文件没了/还在原地"，静默导错。
  * 新插件仍然读 v1（没有 `moves` 的旧包）。
  */
@@ -52,7 +52,7 @@ export interface CopyRef {
  * `base*` 是**导出方认为接收方在应用前应该有的内容**（更新包才有）：
  * 接收方拿它做三方合并 —— 本地文件等于 base 才敢直接覆盖，
  * 否则说明本地也改过，得走冲突处理。这是"更新包必须同一副本"这条规矩的写入方式：
- * 这里逐文件判断，不整体拒绝。
+ * 本段代码逐文件判断，不整体拒绝。
  */
 export interface BundleEntry {
 	path: string;

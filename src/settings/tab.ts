@@ -244,7 +244,7 @@ export class LocallySaveSettingTab extends PluginSettingTab {
 	/**
 	 * 读取控件当前值。
 	 * data.json 里可能存着旧版本没有的字段或手工改坏的值，
-	 * 这里按字段表里的收敛规则返回，免得下拉框显示成空白。
+	 * 本段代码按字段表里的收敛规则返回，免得下拉框显示成空白。
 	 */
 	getControlValue(key: string): unknown {
 		const raw = (this.plugin.settings as unknown as Record<string, unknown>)[key];

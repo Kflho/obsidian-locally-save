@@ -18,7 +18,7 @@ import { openPeerStatus } from '../ui/status';
  *
  * 原因：用户报告过「REST 调 sync-now 返回 204，但什么都没发生」—— 分不清是命令没注册、
  * 回调没进来、还是进来后早退了。命令一旦进来先写 `command.run`，抛错写 `command.error`，
- * 加上 `main.onload` 那条 `plugin.loaded`，三笔日志就能把这类"静默空转"定位到具体一步。
+ * 加上 `main.onload` 那一项 `plugin.loaded`，三笔日志就能把这类"静默空转"定位到具体一步。
  */
 function register(
 	plugin: LocallySavePlugin,
@@ -58,7 +58,7 @@ export function registerCommands(plugin: LocallySavePlugin): void {
 	register(plugin, 'sync-now', '立即同步（导出、推送与拉取）', () => syncNow(plugin));
 	register(plugin, 'sync-preview', '预览本次导出的内容', () => previewBundleExport(plugin));
 
-	// 下面两条是 0.8.0 删除的副本通道留下的 ID：**ID 不变**（用户的快捷键仍然使用它们），
+	// 后面两条是 0.8.0 删除的副本通道留下的 ID：**ID 不变**（用户的快捷键仍然使用这些对象），
 	// 现在接到 git 远程仓库的"推 / 拉"上 —— 语义正好是当年那两个方向。
 	register(plugin, 'upload-to-copy', '推送本电脑的改动', () => uploadNow(plugin));
 	register(plugin, 'download-from-copy', '拉取其他电脑的改动', () => downloadNow(plugin));

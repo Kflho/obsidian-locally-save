@@ -45,7 +45,7 @@ const PEER_SYNC_MS = 30_000;
  *
  * 0.8.0 删除「同步到本地副本」通道之后，插件只剩**同步包**一条线：
  * 导出（导出：完整备份 / 更新包）与应用（导入）。仓库存放之外的读写都走
- * `bundle/`，这里只提供它们要的东西（仓库路径、状态文件、配置目录、进度回调）。
+ * `bundle/`，这里只提供这些文件要的东西（仓库路径、状态文件、配置目录、进度回调）。
  */
 export default class LocallySavePlugin extends Plugin {
 	settings!: PluginSettings;

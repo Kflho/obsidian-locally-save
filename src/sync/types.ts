@@ -1,7 +1,7 @@
 /**
  * 同步引擎的类型。
  *
- * 这里没有任何 obsidian / node 依赖，diff.ts 与 exclude.ts 是**纯逻辑**，
+ * 本段代码没有任何 obsidian / node 依赖，diff.ts 与 exclude.ts 是**纯逻辑**，
  * 所以能直接执行测试（见 test/diff.test.ts）。
  */
 

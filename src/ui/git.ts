@@ -32,7 +32,7 @@ import { peerStatusText, refreshStatusBar } from './status';
  * - **git 只搬包**：工作区就是同步包文件夹，仓库里只有 `.lsave`；
  * - **不自动 init / 不自动改远程**：那两件事只在「接入」动作里做，别的路径只读不写；
  * - **完整备份不推**：`.git/info/exclude` 里常驻 `/full/`（见 `git/shelf.ts`）；
- * - 拉取到的包不在这里应用 —— 交给 `main.tick()` 后面那条 `checkIncomingBundles`，
+ * - 拉取到的包不在这里应用 —— 交给 `main.tick()` 后面那一项 `checkIncomingBundles`，
  *   安全边界（只自动应用不会动本地东西的更新包）仍然只有一份。
  */
 
@@ -154,7 +154,7 @@ export async function syncGitNow(
 			 * 每 5 分钟一轮（用户报告的"右上角不断显示信息"）。
 			 *
 			 * **仅推例外**：那个方向根本不看接收文件夹（`wantsIncoming` 为 false），
-			 * 这些包没有人会替你应用 —— 得说一句，不然它们会一直躺在远程仓库上。
+			 * 这些包没有人会替你应用 —— 得说一句，不然这些包会一直躺在远程仓库上。
 			 */
 			plugin.log.debug(`从 Git 远程收到 ${report.pulled.length} 个包，移走 ${report.deleted.length} 个`);
 			// 排障要能回答「到底拉下来 / 撤下哪几个」：只有文件名时，分不清是对方的包还是自己的
@@ -653,7 +653,7 @@ export async function downloadNow(plugin: LocallySavePlugin): Promise<void> {
  *
  * 用户现场："包弄乱了我会删，这时候要从远程重新拉最新的……现在删了他就不会拉了，
  * 一直拉不下来。" 自动同步碰上"本地有提交 + 远程也有提交"必须停下（不能替用户 rebase 仓库），
- * 于是给一个明确的出口：丢掉远程仓库那一段的本地提交/改动，整段对齐远程，再把新包捡起来。
+ * 于是给一个明确的出口：丢掉远程仓库上一部分的本地提交/改动，整段对齐远程，再把新包捡起来。
  */
 export async function refreshBundlesAction(plugin: LocallySavePlugin): Promise<void> {
 	if (!plugin.settings.enabled) return;
@@ -728,7 +728,7 @@ export async function refreshBundlesAction(plugin: LocallySavePlugin): Promise<v
 			8000,
 		);
 		await refreshStatusBar(plugin);
-		// 新到的包可能就是要应用的那一份：按当前方向再走一遍接收
+		// 新到的包可能就是要应用的那一份包：按当前方向再走一遍接收
 		if (report.pulled.length > 0) await syncGitNow(plugin, { quiet: true });
 	} catch (error) {
 		plugin.reportProgress(null);
@@ -757,7 +757,7 @@ async function applyAlign(plugin: LocallySavePlugin, file: string): Promise<void
 	try {
 		const plan = await planBundleApply(options);
 		const result = await executeBundlePlan(plan, options);
-		// 状态变了：赶紧把"我现在的状态"写进远程仓库，别让对面看到旧的那份
+		// 状态变了：赶紧把"我现在的状态"写进远程仓库，别让对面看到旧的那份仓库
 		const state = await loadState(plugin.stateFile());
 		const peer = await writePeer(bundleBaseDir(plugin.settings), state, plugin.vaultName());
 		if (peer.error) plugin.log.debug(`写本电脑状态失败：${peer.error}`);
