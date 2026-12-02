@@ -102,7 +102,7 @@ export function renderShelfTools(
 	new Setting(container)
 		.addButton(button => button
 			.setButtonText('刷新包（对齐远程）')
-			.setTooltip('丢掉本地远程仓库那一段没推的提交，整段对齐远程，把新包拉取')
+			.setTooltip('丢弃本地远程仓库里尚未推送的提交，整段对齐远程，把新包拉取')
 			.onClick(() => {
 				void refreshBundlesAction(plugin).then(() => onChanged?.());
 			}))
