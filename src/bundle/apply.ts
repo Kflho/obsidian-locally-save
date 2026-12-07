@@ -3069,7 +3069,7 @@ async function runPlan(plan: ApplyPlan, options: ApplyOptions): Promise<ApplyRes
 	const sortedDirs = [...keepDirs].sort();
 	/**
 	 * **只有变成一份真基准上时，"本机当前使用的这一份完整备份"才更新**（0.14，用户拍板，
-	 * 见 `bin/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
+	 * 见 `docs/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
 	 *
 	 * - **完整备份**：它自己就是一份新基准（`freshAnchor` ＝ 真的写成了一致的那些条目）；
 	 * - **差分更新包**（头部 `targetFullBundle`）：它送到的是**另一份完整备份** ——

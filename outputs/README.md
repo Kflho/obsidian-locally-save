@@ -1,4 +1,4 @@
-# bin/exports：交付包
+# outputs：交付包
 
 `npm run build` 的产物目录 —— **Obsidian 能直接加载的那一份**。整个目录可以原样复制到
 `<vault>/.obsidian/plugins/locally-save/`，或者作为 release 的资产上传。

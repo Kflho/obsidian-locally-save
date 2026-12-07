@@ -37,7 +37,7 @@ jobs:
                   cache: "npm"
                   cache-dependency-path: src/package-lock.json
 
-            # npm 工程根在 src/；交付包产出到 bin/exports/
+            # npm 工程根在 src/；交付包产出到 outputs/
             - run: npm ci --prefix src
             - run: npm run build --prefix src
 
@@ -53,9 +53,9 @@ jobs:
               uses: actions/attest-build-provenance@v2
               with:
                   subject-path: |
-                      bin/exports/main.js
+                      outputs/main.js
                       manifest.json
-                      bin/exports/styles.css
+                      outputs/styles.css
 
             - name: Create release
               env:
@@ -64,4 +64,4 @@ jobs:
                   gh release create "$TAG" \
                     --title "$TAG" \
                     --generate-notes \
-                    bin/exports/main.js manifest.json bin/exports/styles.css
+                    outputs/main.js manifest.json outputs/styles.css

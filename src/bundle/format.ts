@@ -148,7 +148,7 @@ export interface BundleHeader {
 	/**
 	 * **这个包送到的是"另一份完整备份"**（差分更新包）—— 只有这种包的终点才算一个真基准。
 	 *
-	 * 接收方靠它决定**应用完基准是否更新**（0.14，见 `bin/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
+	 * 接收方靠它决定**应用完基准是否更新**（0.14，见 `docs/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
 	 * - 有这一项：应用完就以终点那份完整备份为基准（`targetBaselineHash` 就是它的校验值）；
 	 * - 没有（更新包，送到的是"最新状态"）：**基准不动** —— 它只是"从这份完整备份往外长出来的一层"。
 	 *

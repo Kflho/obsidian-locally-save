@@ -5,7 +5,7 @@
  * `npm run dev`（watch）与 `npm run build` 都在打包完成后自动调用本脚本；
  * 只改了 manifest 版本号、不想重新打包时直接 `npm run deploy`。
  *
- * 本脚本放在 `src/scripts/` 下，项目根取上两级：`manifest.json`、`bin/exports/`、
+ * 本脚本放在 `src/scripts/` 下，项目根取上两级：`manifest.json`、`outputs/`、
  * `deploy.local.json` 都相对项目根定位。
  *
  * 目标目录的取法，先到先用：
@@ -27,7 +27,7 @@ const LOCAL_CONFIG = path.join(projectRoot, "deploy.local.json");
 
 /** 需要同步的运行用文件：main.js 来自交付包，manifest 在仓库根，styles 在 src。 */
 const ARTIFACTS = [
-	{ name: "main.js", from: "bin/exports/main.js" },
+	{ name: "main.js", from: "outputs/main.js" },
 	{ name: "manifest.json", from: "manifest.json" },
 	{ name: "styles.css", from: "src/styles.css" },
 ];

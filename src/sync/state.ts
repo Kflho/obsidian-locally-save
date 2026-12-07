@@ -34,7 +34,7 @@ export interface BundleBaseline {
 	/**
 	 * **本机当前使用的这一份完整备份**长什么样（清单）。
 	 *
-	 * **只有完整备份才算基准**（0.14，用户拍板，见 `bin/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
+	 * **只有完整备份才算基准**（0.14，用户拍板，见 `docs/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
 	 * 导出 / 应用一份完整备份、或者应用一份"送到另一份完整备份"的差分更新包，这个点才更新。
 	 * 导出 / 应用**更新包不改变它** —— 更新包永远是"从这份完整备份到最新状态"的累积差量。
 	 *

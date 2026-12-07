@@ -12,7 +12,7 @@ import type { FileRecord } from '../sync/types';
  * 「状态」＝**一份完整备份**（或者"最新"＝当前仓库）。
  *
  * 更新包只有两种形态，两个端点都从这份清单出发（用户拍板，见
- * `bin/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
+ * `docs/reference_docs/technical_solution_docs/只有完整备份才算基准-实施计划.md`）：
  *
  * - **从**：一份**完整备份** —— 默认是"本机当前使用的这一份"（`state.bundle.fullHash`），
  *   也可以指定硬盘上更老的那一份。需要的原因：我立了新基准（第 36 版那份），

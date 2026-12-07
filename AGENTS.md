@@ -6,15 +6,15 @@ Obsidian 插件 **locally-save**（仓库 `Kflho/obsidian-locally-save`，默认
 
 | 文件 | 什么时候读 |
 |---|---|
-| `bin/reference_docs/约定-基准与应用.md` | 改 `bundle/apply.ts` / `sync/diff.ts`：基准模型、三方比对、移动、目录、强制回退、接后续基准、版本号与校验值 |
-| `bin/reference_docs/约定-导出与包.md` | 改 `bundle/export.ts` / `format.ts` / `merge.ts` / `manage.ts`：容器、命名、发号、差分更新包、合并、清理、回收站 |
-| `bin/reference_docs/约定-传输与界面.md` | 改 `bundle/incoming.ts` / `ui/*` / `git/*`：接收方向、按基准收、一拍顺序、git 远程、通知与状态栏、界面文案 |
-| `bin/reference_docs/technical_solution_docs/*-实施计划.md` | 查某次改动的历史与取舍 |
+| `docs/reference_docs/约定-基准与应用.md` | 改 `bundle/apply.ts` / `sync/diff.ts`：基准模型、三方比对、移动、目录、强制回退、接后续基准、版本号与校验值 |
+| `docs/reference_docs/约定-导出与包.md` | 改 `bundle/export.ts` / `format.ts` / `merge.ts` / `manage.ts`：容器、命名、发号、差分更新包、合并、清理、回收站 |
+| `docs/reference_docs/约定-传输与界面.md` | 改 `bundle/incoming.ts` / `ui/*` / `git/*`：接收方向、按基准收、一拍顺序、git 远程、通知与状态栏、界面文案 |
+| `docs/reference_docs/technical_solution_docs/*-实施计划.md` | 查某次改动的历史与取舍 |
 | `README.md` / `ui/help-modal.ts` | 用户手册；界面文案的详细解释放这里 |
 
 ## 构建与部署
 
-- 构建链：`src/scripts/esbuild.config.mjs` 把 `src/main.ts` 打进 `bin/exports/main.js`，复制 `manifest.json` 与 `src/styles.css`，再调 `src/scripts/deploy.mjs` 同步到 vault 插件目录（`OBSIDIAN_PLUGIN_DIR` 可覆盖；目录不存在静默跳过）。
+- 构建链：`src/scripts/esbuild.config.mjs` 把 `src/main.ts` 打进 `outputs/main.js`，复制 `manifest.json` 与 `src/styles.css`，再调 `src/scripts/deploy.mjs` 同步到 vault 插件目录（`OBSIDIAN_PLUGIN_DIR` 可覆盖；目录不存在静默跳过）。
 - Node 内置模块两种写法都要 external：`fs` 与 `node:fs`。
 - 设置面板：字段表是单一数据源，1.13+ 声明式与旧版手写 DOM 都由它生成；加设置项只改 `model.ts` + `fields/`。
 - 测试在 `kf-development-project/obsidian-locally-save-test`；`npm test` 在那个仓库里执行，`test/run-tests.mjs` 的 `entryPoints` 也登记在测试仓。
@@ -34,8 +34,8 @@ src/                             源码 + npm 工程
   ui/                            导出/应用/包列表/管理/更新记录/帮助、动作层、状态栏
   settings/                      设置模型 + 字段表 + 面板
   scripts/                       构建、部署、发版、体检
-bin/exports/                     交付包（构建产物，除 README 外不提交到 Git）
-bin/reference_docs/              规范、设计记录、调研（提交到 Git）
+outputs/                     交付包（构建产物，除 README 外不提交到 Git）
+docs/reference_docs/              规范、设计记录、调研（提交到 Git）
 data/                            中间产物（除 README 外不提交到 Git）
 dev/                             本机草稿、日志（不提交到 Git）
 ```
@@ -66,7 +66,7 @@ dev/                             本机草稿、日志（不提交到 Git）
 
 ```bash
 cd src
-npm run build      # tsc + esbuild → bin/exports/，顺带部署到 vault
+npm run build      # tsc + esbuild → outputs/，顺带部署到 vault
 npm run lint       # eslint；0 error 才算过
 npm run check-bom  # BOM / 旧名 / JSON 可解析；发布前跑
 ```

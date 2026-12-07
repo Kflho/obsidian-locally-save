@@ -8,12 +8,12 @@
 # npm（工程根在 src/）
 node_modules/
 
-# 构建产物：bin/exports/ 里除 README.md 外都能重新生成
+# 构建产物：outputs/ 里除 README.md 外都能重新生成
 # （main.js 上传到 GitHub releases，不进版本库）
 main.js
-bin/exports/main.js
-bin/exports/manifest.json
-bin/exports/styles.css
+outputs/main.js
+outputs/manifest.json
+outputs/styles.css
 
 # Exclude sourcemaps
 *.map

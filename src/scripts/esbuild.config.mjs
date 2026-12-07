@@ -1,5 +1,5 @@
 /**
- * Obsidian 插件的构建配置：把 `src/main.ts` 打成 `bin/exports/main.js`，并把
+ * Obsidian 插件的构建配置：把 `src/main.ts` 打成 `outputs/main.js`，并把
  * `manifest.json`、`styles.css` 复制进交付包，最后同步到 vault 插件目录。
  *
  * 用法：
