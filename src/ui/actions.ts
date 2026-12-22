@@ -22,7 +22,7 @@ import { anchorFingerprintOf } from '../settings/model';
 import type { PluginSettings, SyncDirection } from '../settings/model';
 import type { Inventory } from '../sync/types';
 import { VAULT_TRASH_DIR, excludePatterns } from '../sync/vault';
-import { ApplyBundleModal, ExportBundleModal } from './bundle-modal';
+import { ApplyBundleModal, BundleModal, ExportBundleModal } from './bundle-modal';
 import { ExportPreviewModal } from './export-preview-modal';
 import { BundleManagerModal } from './manage-modal';
 import { BundleLogModal } from './log-modal';
@@ -1049,6 +1049,12 @@ export function exportBundleAction(plugin: LocallySavePlugin): void {
 export function applyBundleAction(plugin: LocallySavePlugin): void {
 	if (!plugin.isActive()) return;
 	new ApplyBundleModal(plugin.app, plugin).open();
+}
+
+/** 左侧栏的同步包图标：打开合并窗口，默认停在应用标签，顶部可切到导出 */
+export function bundleAction(plugin: LocallySavePlugin): void {
+	if (!plugin.isActive()) return;
+	new BundleModal(plugin.app, plugin).open();
 }
 
 /** 管理同步包：列出、打开所在文件夹、复制路径、删除（移到回收站）、清空回收站 */

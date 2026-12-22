@@ -44,8 +44,9 @@ folder, or through a chat app, then apply it on the other machine.
   from per-machine content status (`一致 / 不同步 / 待上报`). Clicking the status bar opens a compact
   per-machine table: the first row is this machine, marked `本机` (local), followed by the other
   machines with version, short state id, status and last report time; full ids stay in tooltips.
-  Export and apply share one bundle window with two tabs (`应用同步包` and `导出同步包`); the folder
-  field, package list, recycle bin and remote tools appear once, and every row has an apply action.
+  Export and apply share one bundle window with two tabs (`应用同步包` and `导出同步包`); the left
+  ribbon has only two icons (sync now and one bundle window icon), and the folder field, package
+  list, recycle bin and remote tools appear once. Every row has an apply action.
   Full copies are never pushed; you still carry the first one on a USB drive.
 - **Install** from the Obsidian community plugin browser, or download `main.js`, `manifest.json` and
   `styles.css` from [Releases](https://github.com/Kflho/obsidian-locally-save/releases) and put them

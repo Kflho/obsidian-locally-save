@@ -6,7 +6,7 @@ import { STATE_FILE_NAME, loadStateSync } from './sync/state';
 import type { PluginState } from './sync/state';
 import { bundleBaseDir } from './bundle/paths';
 import { needsPeerRefresh, readPeers } from './git/peers';
-import { applyBundleAction, checkBundleGc, checkIncomingBundles, exportBundleAction, exportBundlesNow, isReceiveOnly, syncNow } from './ui/actions';
+import { bundleAction, checkBundleGc, checkIncomingBundles, exportBundlesNow, isReceiveOnly, syncNow } from './ui/actions';
 import { maybeGitSync, syncGitNow } from './ui/git';
 import { registerBundleDropTarget } from './ui/drop-watch';
 import { registerProtocolHandler } from './ui/protocol';
@@ -88,12 +88,11 @@ export default class LocallySavePlugin extends Plugin {
 	private saveDirtyAt = 0;
 	private pendingSave = false;
 	/**
-	 * 左侧栏的三个图标：导出、导出包、应用包。
+	 * 左侧栏的两个图标：立即导出与同步包窗口（应用与导出共用一个）。
 	 * 都先建好、再按设置切显隐 —— 改开关立刻生效，不用重载插件。
 	 */
 	private ribbonSyncEl: HTMLElement | null = null;
-	private ribbonExportEl: HTMLElement | null = null;
-	private ribbonApplyEl: HTMLElement | null = null;
+	private ribbonBundleEl: HTMLElement | null = null;
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -146,22 +145,17 @@ export default class LocallySavePlugin extends Plugin {
 			void openPeerStatus(this, () => { void syncGitNow(this, { manual: true }); });
 		});
 
-		// 左侧栏三个入口。图标名用运行时清单挑（类型上 IconName 就是 string，
+		// 左侧栏两个入口。图标名用运行时清单挑（类型上 IconName 就是 string，
 		// 写错了只会静默显示成空白方块，见 ui/ribbon.ts）
 		this.ribbonSyncEl = this.addRibbonIcon(
 			pickIcon(['package-plus', 'archive', 'save']),
 			'Locally Save：立即同步',
 			() => { void syncNow(this); },
 		);
-		this.ribbonExportEl = this.addRibbonIcon(
-			pickIcon(['package', 'archive', 'download']),
-			'Locally Save：导出同步包',
-			() => { exportBundleAction(this); },
-		);
-		this.ribbonApplyEl = this.addRibbonIcon(
-			pickIcon(['package-open', 'import', 'upload']),
-			'Locally Save：打开同步包并应用',
-			() => { applyBundleAction(this); },
+		this.ribbonBundleEl = this.addRibbonIcon(
+			pickIcon(['package', 'archive']),
+			'Locally Save：同步包',
+			() => { bundleAction(this); },
 		);
 		this.refreshEntryPoints();
 		// 把"上次导出 / 上次应用"从状态文件里读回来 —— 不然每次重启状态栏都变回"尚未导出"
@@ -389,11 +383,10 @@ export default class LocallySavePlugin extends Plugin {
 		}
 	}
 
-	/** 按设置显示 / 隐藏三个左侧栏图标与状态栏那一格 */
+	/** 按设置显示 / 隐藏两个左侧栏图标与状态栏那一格 */
 	private refreshEntryPoints(): void {
 		this.ribbonSyncEl?.toggleClass('locally-save-hidden', this.settings.ribbonSyncIcon === false);
-		this.ribbonExportEl?.toggleClass('locally-save-hidden', this.settings.ribbonExportIcon === false);
-		this.ribbonApplyEl?.toggleClass('locally-save-hidden', this.settings.ribbonApplyIcon === false);
+		this.ribbonBundleEl?.toggleClass('locally-save-hidden', this.settings.ribbonBundleIcon === false);
 		this.statusBar?.setVisible(this.settings.showStatusBar);
 	}
 }

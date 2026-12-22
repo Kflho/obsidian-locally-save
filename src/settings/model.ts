@@ -208,10 +208,8 @@ export interface PluginSettings {
 	// ------------------------------------------------------------ 界面
 	/** 左侧栏：立即导出（按两个「自动导出」开关留一次） */
 	ribbonSyncIcon: boolean;
-	/** 左侧栏：导出同步包 */
-	ribbonExportIcon: boolean;
-	/** 左侧栏：打开同步包并应用 */
-	ribbonApplyIcon: boolean;
+	/** 左侧栏：同步包窗口（应用与导出共用同一个图标） */
+	ribbonBundleIcon: boolean;
 	/** 在右下角状态栏显示状态（含上次导出的时间与结果、进行中的进度） */
 	showStatusBar: boolean;
 }
@@ -252,8 +250,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	gitPath: '',
 
 	ribbonSyncIcon: true,
-	ribbonExportIcon: true,
-	ribbonApplyIcon: true,
+	ribbonBundleIcon: true,
 	showStatusBar: true,
 };
 
@@ -358,6 +355,14 @@ export function settingsFrom(data: unknown): PluginSettings {
 		DEFAULT_SETTINGS.autoSyncInterval,
 	);
 	const unifiedInterval = configuredInterval > 0 ? configuredInterval : legacyPullMinutes;
+	/**
+	 * 迁移：0.18.9 起导出与应用合并为同一个同步包窗口，左侧栏两个图标也合成一个。
+	 * 老 data.json 里两个开关只要有一个是开的，就保留新图标；都关掉才隐藏。
+	 */
+	const hasLegacyBundleIcon = typeof raw.ribbonExportIcon === 'boolean' || typeof raw.ribbonApplyIcon === 'boolean';
+	const legacyBundleIcon = hasLegacyBundleIcon
+		? raw.ribbonExportIcon !== false || raw.ribbonApplyIcon !== false
+		: DEFAULT_SETTINGS.ribbonBundleIcon;
 	return {
 		enabled: coerceBoolean(raw.enabled, DEFAULT_SETTINGS.enabled),
 		logLevel: coerceLogLevel(raw.logLevel),
@@ -397,8 +402,7 @@ export function settingsFrom(data: unknown): PluginSettings {
 
 		// ribbonIcon 是 0.1.0 里的旧名字（那时只有一个图标）：老 data.json 也支持
 		ribbonSyncIcon: coerceBoolean(raw.ribbonSyncIcon ?? raw.ribbonIcon, DEFAULT_SETTINGS.ribbonSyncIcon),
-		ribbonExportIcon: coerceBoolean(raw.ribbonExportIcon, DEFAULT_SETTINGS.ribbonExportIcon),
-		ribbonApplyIcon: coerceBoolean(raw.ribbonApplyIcon, DEFAULT_SETTINGS.ribbonApplyIcon),
+		ribbonBundleIcon: coerceBoolean(raw.ribbonBundleIcon, legacyBundleIcon),
 		showStatusBar: coerceBoolean(raw.showStatusBar, DEFAULT_SETTINGS.showStatusBar),
 	};
 }
