@@ -18,7 +18,7 @@ import { readShelfStatus, refreshShelf, shelfIsDirty, syncShelf } from '../git/s
 import type { GitSyncReport } from '../git/sync';
 import type LocallySavePlugin from '../main';
 import { DIRECTION_OPTIONS } from '../settings/model';
-import { loadState, loadStateSync, saveState } from '../sync/state';
+import { ensureState, loadState, loadStateSync, saveState } from '../sync/state';
 import type { GitSyncRecord, PluginState } from '../sync/state';
 import { ConfirmModal } from './confirm-modal';
 import { GitStatusModal } from './git-modal';
@@ -100,13 +100,27 @@ export async function syncGitNow(
 		if (options.manual) new Notice('正在导出、接收或应用，请等本轮完成后再同步');
 		return false;
 	}
+	plugin.gitBusy = true;
+	try {
+		return await runSyncGitNow(plugin, options, shelf);
+	} finally {
+		plugin.gitBusy = false;
+	}
+}
+
+/**
+ * 已经持有 `gitBusy` 的执行体：手动同步与自动节拍共用同一套写对表文件、提交、拉取、推送流程。
+ */
+async function runSyncGitNow(
+	plugin: LocallySavePlugin,
+	options: GitSyncOptions,
+	shelf: ShelfOptions,
+): Promise<boolean> {
 	// **不自动 init**：写 `.git` 是「接入」那个动作的事；这里只跟已经接上的远程仓库说话
 	if (!(await isShelf(shelf.dir, { gitPath: shelf.gitPath }))) {
 		if (options.manual) new Notice('同步包文件夹尚未连接 Git：设置 → Git 远程 →「接入这个远程…」', 9000);
 		return false;
 	}
-
-	plugin.gitBusy = true;
 	/**
 	 * **只有用户点的同步才演过程**：开头一句「正在同步…」，结束后回到结果。
 	 *
@@ -119,9 +133,7 @@ export async function syncGitNow(
 	if (narrate) plugin.statusBar.showActivity('正在同步…');
 	try {
 		// 先把自己的状态写进远程仓库（别人拉下来就知道我在哪一步），再提交 / 拉 / 推
-		const state = await loadState(plugin.stateFile());
-		// 状态文件还没建时，`loadState` 每次都会给一个新的 copyId —— 先写入磁盘，别让状态文件在远程仓库上"换名字"
-		if (!fs.existsSync(plugin.stateFile())) await saveState(plugin.stateFile(), state);
+		const state = await ensureState(plugin.stateFile());
 		const peer = await writePeer(shelf.dir, state, plugin.vaultName());
 		if (peer.error) plugin.log.debug(`写本电脑状态失败：${peer.error}`);
 
@@ -142,7 +154,7 @@ export async function syncGitNow(
 		if (options.manual) {
 			const latest = await loadState(plugin.stateFile());
 			const peer = plugin.settings.gitEnabled
-				? peerStatusText(readPeers(shelf.dir, latest.copyId), latest).short
+				? peerStatusText(readPeers(shelf.dir, latest.copyId, plugin.vaultName()), latest).short
 				: null;
 			new Notice(describeReport(report, peer), 9000);
 		} else if (report.pulled.length > 0 || report.deleted.length > 0) {
@@ -210,7 +222,6 @@ export async function syncGitNow(
 		}
 		return false;
 	} finally {
-		plugin.gitBusy = false;
 		// 只有演过「正在同步…」才需要回车；quiet / 后台没写过，别去动发起方的文案
 		if (narrate) plugin.statusBar.showActivity(null);
 	}
@@ -232,39 +243,44 @@ export async function maybeGitSync(plugin: LocallySavePlugin): Promise<boolean> 
 
 	const shelf = shelfOptions(plugin);
 	if (!shelf) return false;
-	if (!(await isShelf(shelf.dir, { gitPath: shelf.gitPath }))) return false;
+	plugin.gitBusy = true;
+	try {
+		if (!(await isShelf(shelf.dir, { gitPath: shelf.gitPath }))) return false;
 
-	const due = plugin.settings.autoSyncInterval > 0
-		&& Date.now() - plugin.lastGitAt >= plugin.settings.autoSyncInterval * 60_000;
-	const state = await loadState(plugin.stateFile());
-	const last = state.git;
-	const pendingPush = (last?.ahead ?? 0) > 0;
-	/**
-	 * 状态变了（刚应用 / 刚导出）就把"我现在在哪一步"写回远程仓库 —— 不等拉取间隔。
-	 * 这一步不联网；写出来之后 `shelfIsDirty` 会让下面的同步把它提交推送上去，
-	 * 对面下一次拉取就能看到"我已经应用完了"。
-	 */
-	const peer = await writePeer(shelf.dir, state, plugin.vaultName());
-	/**
-	 * **对面应用完但没产生新包时**，它只更新了 `.lsave-peers/<它的 copyId>.json`。
-	 * 这边如果干等 `autoSyncInterval`（默认 5 分钟），状态栏会一直写"对方：待上报"，
-	 * 用户只能自己再点一次同步。这里在"有 peer 报告比我旧"时每 30 秒主动拉一次，
-	 * 拉到它的新状态就自动变成一致 / 不同步，不用人手点。
-	 */
-	const mine = state.stateId?.id ?? null;
-	// `autoSyncInterval = 0` 是用户明确关掉自动拉取 —— 回执刷新也不越过它
-	const refreshDue = plugin.settings.autoSyncInterval > 0 && mine
-		? needsPeerRefresh(
-			readPeers(shelf.dir, state.copyId),
-			mine,
-			state.stateId?.at ?? 0,
-			plugin.lastGitAt,
-			Date.now(),
-		)
-		: false;
-	if (!due && !pendingPush && !peer.written && !refreshDue && !(await shelfIsDirty(shelf))) return false;
-	// 自动节拍：安静 + **不演状态栏**（用户报告的"右下角一直显示同步远程"）
-	return syncGitNow(plugin, { quiet: true, background: true });
+		const due = plugin.settings.autoSyncInterval > 0
+			&& Date.now() - plugin.lastGitAt >= plugin.settings.autoSyncInterval * 60_000;
+		const state = await ensureState(plugin.stateFile());
+		const last = state.git;
+		const pendingPush = (last?.ahead ?? 0) > 0;
+		/**
+		 * 状态变了（刚应用 / 刚导出）就把"我现在在哪一步"写回远程仓库 —— 不等拉取间隔。
+		 * 这一步不联网；写出来之后 `shelfIsDirty` 会让下面的同步把它提交推送上去，
+		 * 对面下一次拉取就能看到"我已经应用完了"。
+		 */
+		const peer = await writePeer(shelf.dir, state, plugin.vaultName());
+		/**
+		 * **对面应用完但没产生新包时**，它只更新了 `.lsave-peers/<它的 copyId>.json`。
+		 * 这边如果干等 `autoSyncInterval`（默认 5 分钟），状态栏会一直写"对方：待上报"，
+		 * 用户只能自己再点一次同步。这里在"有 peer 报告比我旧"时每 30 秒主动拉一次，
+		 * 拉到它的新状态就自动变成一致 / 不同步，不用人手点。
+		 */
+		const mine = state.stateId?.id ?? null;
+		// `autoSyncInterval = 0` 是用户明确关掉自动拉取 —— 回执刷新也不越过它
+		const refreshDue = plugin.settings.autoSyncInterval > 0 && mine
+			? needsPeerRefresh(
+				readPeers(shelf.dir, state.copyId, plugin.vaultName()),
+				mine,
+				state.stateId?.at ?? 0,
+				plugin.lastGitAt,
+				Date.now(),
+			)
+			: false;
+		if (!due && !pendingPush && !peer.written && !refreshDue && !(await shelfIsDirty(shelf))) return false;
+		// 自动节拍：安静 + **不演状态栏**（用户报告的"右下角一直显示同步远程"）
+		return await runSyncGitNow(plugin, { quiet: true, background: true }, shelf);
+	} finally {
+		plugin.gitBusy = false;
+	}
 }
 
 /**
@@ -289,7 +305,7 @@ export function peerBaselineHint(plugin: LocallySavePlugin): string | null {
 	if (!mine) return null;
 	let peers;
 	try {
-		peers = readPeers(base, state.copyId);
+		peers = readPeers(base, state.copyId, plugin.vaultName());
 	} catch {
 		return null;
 	}
@@ -808,7 +824,7 @@ export async function checkGitEnvironment(plugin: LocallySavePlugin): Promise<vo
 				const state = await loadState(plugin.stateFile());
 				lines.push(`本电脑的内容编号是 ${state.stateId?.id ?? '尚未计算'}，当前是第 ${state.generation} 版。`
 					+ ` · 完整备份 ${state.bundle?.fullGeneration ?? '?'} 版 ${state.bundle?.fullHash ?? '未记'}`);
-				const peers = readPeers(shelf.dir, state.copyId);
+				const peers = readPeers(shelf.dir, state.copyId, plugin.vaultName());
 				if (peers.length === 0) {
 					lines.push('另一台尚未上报状态（它完成一次同步后才会出现）。');
 				} else {

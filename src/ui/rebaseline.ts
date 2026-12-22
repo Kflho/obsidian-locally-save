@@ -60,7 +60,7 @@ function exportOptionsFor(plugin: LocallySavePlugin, dir: string) {
  */
 async function planFor(plugin: LocallySavePlugin, dir: string): Promise<RebaselineDiffPlan> {
 	const state = await loadState(plugin.stateFile());
-	return planRebaselineDiffs(dir, state, readPeers(dir, state.copyId));
+	return planRebaselineDiffs(dir, state, readPeers(dir, state.copyId, plugin.vaultName()));
 }
 
 /**
@@ -147,7 +147,7 @@ export async function cleanupStaleFullBundlesAction(
 	const state = await loadState(plugin.stateFile());
 	let plan: StaleFullPlan;
 	try {
-		plan = await planStaleFullBundles(dir, state, readPeers(dir, state.copyId));
+		plan = await planStaleFullBundles(dir, state, readPeers(dir, state.copyId, plugin.vaultName()));
 	} catch (error) {
 		new Notice(`无法计算可清理的完整备份。原因：${error instanceof Error ? error.message : String(error)}。`, 9000);
 		return;
@@ -393,7 +393,7 @@ export async function baselineHealthAction(
 		return;
 	}
 	const state = await loadState(plugin.stateFile());
-	const health = await planBaselineHealth(dir, state, readPeers(dir, state.copyId));
+	const health = await planBaselineHealth(dir, state, readPeers(dir, state.copyId, plugin.vaultName()));
 	// 能清的是"不是本机基准，而且没有电脑报着它"的那些（别人的还原点别动）
 	const removable = health.anchors.filter(item =>
 		!item.mine && !health.peers.some(peer => peer.hash !== null && peer.hash === item.hash));

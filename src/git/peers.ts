@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { writeJsonAtomic } from '../sync/disk';
 import type { PluginState } from '../sync/state';
+import { noteBundleRemoved } from './removals';
 
 /**
  * 远程仓库里的**每台机器的小状态**（对表用，不是包）。
@@ -17,6 +18,9 @@ import type { PluginState } from '../sync/state';
  *
  * 它只是**状态**，不是第二条通道：不参与基准 / 冲突 / 删除那一套，
  * 也不带任何文件内容（`stateId` 已经能说明内容一不一样）。
+ *
+ * 同一台电脑在同一个库中的身份按 `(host, vault)` 归并：状态文件重建会生成新的 `copyId`，
+ * 旧文件不能当成另一台电脑；同一身份只保留最新一份记录。
  */
 
 /** 远程仓库里放机器状态的目录 */
@@ -140,15 +144,51 @@ export async function writePeer(
 		try {
 			const existing = JSON.parse(fs.readFileSync(target, 'utf8')) as PeerState;
 			if (JSON.stringify({ ...existing, at: 0 }) === JSON.stringify({ ...peer, at: 0 })) {
+				await removeStalePeers(baseDir, state.copyId, peer.host, vault);
 				return { written: false, error: null };
 			}
 		} catch {
 			// 没有 / 读不出：照写
 		}
 		await writeJsonAtomic(target, peer);
+		await removeStalePeers(baseDir, state.copyId, peer.host, vault);
 		return { written: true, error: null };
 	} catch (error) {
 		return { written: false, error: error instanceof Error ? error.message : String(error) };
+	}
+}
+
+/** 同一台电脑、同一个库中旧的 copyId 文件：本机写入当前状态后删除，避免状态栏列出重复的电脑 */
+async function removeStalePeers(
+	baseDir: string,
+	keepCopyId: string,
+	host: string,
+	vault: string,
+): Promise<void> {
+	const dir = path.join(baseDir, PEER_DIR);
+	let names: string[];
+	try {
+		names = await fs.promises.readdir(dir);
+	} catch {
+		return;
+	}
+	for (const name of names) {
+		if (!name.toLowerCase().endsWith('.json')) continue;
+		const copyId = name.slice(0, -'.json'.length);
+		if (copyId === keepCopyId) continue;
+		const file = path.join(dir, name);
+		try {
+			const raw = JSON.parse(await fs.promises.readFile(file, 'utf8')) as Partial<PeerState>;
+			const peer = normalizePeer(raw);
+			if (!peer) continue;
+			if (sameHost(peer.host, host) && peer.vault.trim() === vault.trim()) {
+				await fs.promises.rm(file, { force: true });
+				// 记成主动撤下：同步时提交删除，不让“本地少了对表文件就恢复”那条规则把它带回来
+				noteBundleRemoved(baseDir, [file]);
+			}
+		} catch {
+			// 读不出的文件不删
+		}
 	}
 }
 
@@ -158,7 +198,12 @@ export async function writePeer(
  * 只看 `*.json`，按文件名的 copyId 匹配来源；不信任文件内容里的 copyId 之外的东西，
  * 一律过一遍形状检查。
  */
-export function readPeers(baseDir: string, selfCopyId: string): PeerState[] {
+export function readPeers(
+	baseDir: string,
+	selfCopyId: string,
+	selfVault = '',
+	selfHost = os.hostname(),
+): PeerState[] {
 	const dir = path.join(baseDir, PEER_DIR);
 	let names: string[];
 	try {
@@ -166,6 +211,8 @@ export function readPeers(baseDir: string, selfCopyId: string): PeerState[] {
 	} catch {
 		return [];
 	}
+	const vaultKey = selfVault.trim();
+	const hostKey = normalizeHost(selfHost);
 	const out: PeerState[] = [];
 	for (const name of names) {
 		if (!name.toLowerCase().endsWith('.json')) continue;
@@ -174,12 +221,46 @@ export function readPeers(baseDir: string, selfCopyId: string): PeerState[] {
 		try {
 			const raw = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')) as Partial<PeerState>;
 			const peer = normalizePeer(raw);
-			if (peer) out.push(peer);
+			if (!peer || peer.copyId === selfCopyId) continue;
+			// 同一台电脑同一库的旧 copyId 文件：属于本机旧身份，不当成另一台电脑
+			if (vaultKey !== ''
+				&& (peer.vault === '' || peer.vault.trim() === vaultKey)
+				&& normalizeHost(peer.host) === hostKey) continue;
+			out.push(peer);
 		} catch {
 			// 一半文件 / 不是我们的：跳过
 		}
 	}
-	return out.sort((a, b) => b.at - a.at);
+	const byIdentity = new Map<string, PeerState>();
+	for (const peer of out) {
+		const key = peerIdentityKey(peer);
+		const current = byIdentity.get(key);
+		if (!current || preferPeer(peer, current)) byIdentity.set(key, peer);
+	}
+	return [...byIdentity.values()].sort((a, b) => b.at - a.at);
+}
+
+/** 电脑 + 库的身份键；旧文件没有主机名时退回 copyId，不合并来源不明的记录 */
+function peerIdentityKey(peer: PeerState): string {
+	const host = normalizeHost(peer.host);
+	if (host === '') return `copy:${peer.copyId}`;
+	return `${peer.vault.trim()}\u0000${host}`;
+}
+
+/** 同一身份有多份记录时选哪份：上报时间新的优先，其次有内容校验值的、版本号高的 */
+function preferPeer(next: PeerState, current: PeerState): boolean {
+	if (next.at !== current.at) return next.at > current.at;
+	if ((next.stateId !== null) !== (current.stateId !== null)) return next.stateId !== null;
+	if (next.generation !== current.generation) return next.generation > current.generation;
+	return next.copyId > current.copyId;
+}
+
+function normalizeHost(host: string): string {
+	return host.trim().toLowerCase();
+}
+
+function sameHost(a: string, b: string): boolean {
+	return normalizeHost(a) === normalizeHost(b);
 }
 
 /** 状态文件内容的形状检查（手改坏 / 旧版本都当"没这回事"） */
@@ -332,8 +413,12 @@ export function describePeerDetail(
 				: match === 'unknown'
 					? '尚未上报内容校验值'
 					: '内容与本机不同步';
-	// 多台机器时最容易混：仓库都叫 obsidian。**主机名 + copyId 前 8 位**才识别得出是哪台
-	const label = [peer.vault, peer.host, shortId(peer.copyId)].filter(item => item !== '');
+	// 多台机器时最容易混：仓库都叫 obsidian。**主机名 + 库名 + copyId 前 8 位**才识别得出是哪台
+	const label = [
+		peer.host || '未知电脑',
+		peer.vault !== '' ? `库 ${peer.vault}` : '库未记录',
+		shortId(peer.copyId),
+	];
 	const sentences = [`另一台（${label.join(' · ')}）${verdict}。`];
 	if (peer.stateId && myStateId) {
 		sentences.push(`它的内容校验值是 ${peer.stateId}，本机是 ${myStateId}。`);

@@ -186,7 +186,7 @@ async function generationFloor(plugin: LocallySavePlugin, base: string): Promise
 	let floor = 0;
 	try {
 		const state = await loadState(plugin.stateFile());
-		for (const peer of readPeers(base, state.copyId)) {
+		for (const peer of readPeers(base, state.copyId, plugin.vaultName())) {
 			floor = Math.max(
 				floor,
 				peer.generation,
@@ -278,7 +278,7 @@ async function peerShortFor(plugin: LocallySavePlugin, base: string): Promise<st
 	if (!plugin.settings.gitEnabled) return null;
 	try {
 		const state = await loadState(plugin.stateFile());
-		return peerStatusText(readPeers(base, state.copyId), state).short;
+		return peerStatusText(readPeers(base, state.copyId, plugin.vaultName()), state).short;
 	} catch {
 		return null;
 	}
@@ -775,7 +775,7 @@ export async function checkBundleGc(plugin: LocallySavePlugin): Promise<boolean>
 	if (!base) return false;
 	try {
 		const state = await loadState(plugin.stateFile());
-		const plan = await planBundleGc(base, state, readPeers(base, state.copyId));
+		const plan = await planBundleGc(base, state, readPeers(base, state.copyId, plugin.vaultName()));
 		if (plan.drop.length === 0) return false;
 		const outcome = await runBundleGc(base, plan);
 		const sentence = describeGcRun(plan, outcome.moved);

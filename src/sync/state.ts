@@ -371,6 +371,37 @@ export async function loadState(absPath: string): Promise<PluginState> {
 	return normalizeState(await readJsonFile<Partial<PluginState>>(absPath));
 }
 
+/** 同一路径的初始化任务：并发调用共用一份结果，避免生成两个 copyId / lineage */
+const pendingStateInit = new Map<string, Promise<PluginState>>();
+
+/**
+ * 读取状态文件；文件不存在、损坏或缺少身份字段时创建一份并立即写入磁盘。
+ *
+ * 写对表文件、执行同步前从这里读取：`loadState` 在文件不存在时每次都会生成新的 copyId / lineage，
+ * 两处同时调用会各写一份对表文件，状态栏把同一台电脑算成多台。
+ */
+export function ensureState(absPath: string): Promise<PluginState> {
+	const running = pendingStateInit.get(absPath);
+	if (running) return running;
+	const task = initializeState(absPath);
+	pendingStateInit.set(absPath, task);
+	const done = (): void => {
+		if (pendingStateInit.get(absPath) === task) pendingStateInit.delete(absPath);
+	};
+	void task.then(done, done);
+	return task;
+}
+
+async function initializeState(absPath: string): Promise<PluginState> {
+	const raw = await readJsonFile<Partial<PluginState>>(absPath);
+	const needsInit = !raw || raw.version !== 1
+		|| typeof raw.copyId !== 'string' || raw.copyId === ''
+		|| typeof raw.lineage !== 'string' || raw.lineage === '';
+	const state = normalizeState(raw);
+	if (needsInit) await writeJsonAtomic(absPath, state);
+	return state;
+}
+
 /**
  * 同步读状态：**只给设置面板那类同步渲染的地方用**（"更新包从哪个状态到哪个状态"
  * 的选项要立即列出来，等不了 await）。语义与 `loadState` 完全一样 —— 共用同一套收敛，

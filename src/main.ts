@@ -303,7 +303,7 @@ export default class LocallySavePlugin extends Plugin {
 		}
 		const mine = state.stateId?.id ?? null;
 		if (!mine) return;
-		const peers = readPeers(base, state.copyId);
+		const peers = readPeers(base, state.copyId, this.vaultName());
 		if (peers.length === 0) return;
 		/**
 		 * 两种情况都拉一次：

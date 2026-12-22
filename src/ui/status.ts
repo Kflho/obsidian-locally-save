@@ -62,7 +62,7 @@ export async function refreshStatusBar(plugin: LocallySavePlugin): Promise<void>
 		const state = await loadState(plugin.stateFile());
 		const base = bundleBaseDir(plugin.settings);
 		const withGit = plugin.settings.gitEnabled && base !== '';
-		const peers = withGit ? readPeers(base, state.copyId) : [];
+		const peers = withGit ? readPeers(base, state.copyId, plugin.vaultName()) : [];
 		const peer = withGit ? peerStatusText(peers, state) : null;
 		plugin.statusBar.setSummary(statusSummary(state, peer?.short ?? null));
 		const mine = [
@@ -155,15 +155,16 @@ class PeerStatusModal extends Modal {
 	private renderTable(parent: HTMLElement): void {
 		const table = parent.createEl('table', { cls: 'locally-save-peer-table' });
 		const head = table.createEl('thead').createEl('tr');
-		for (const title of ['电脑', '版本', '内容编号', '状态', '最后上报']) {
+		for (const title of ['电脑', '库', '版本', '内容编号', '状态', '最后上报']) {
 			head.createEl('th', { text: title });
 		}
 		const body = table.createEl('tbody');
 		for (const peer of this.data.peers) {
 			const row = body.createEl('tr');
 			const name = row.createEl('td', { cls: 'locally-save-peer-name' });
-			name.setText(peer.host || peer.vault || '未知电脑');
-			name.setAttribute('title', `${peer.host || '未知电脑'} · ${peer.vault}\n${peer.copyId}`);
+			name.setText(peer.host || '未知电脑');
+			name.setAttribute('title', `${peer.host || '未知电脑'}\n${peer.copyId}`);
+			row.createEl('td', { text: peer.vault || '未记录' });
 			row.createEl('td', { text: `第 ${peer.generation} 版` });
 			const id = row.createEl('td', { cls: 'is-code', text: shortId(peer.stateId) });
 			id.setAttribute('title', peer.stateId ?? '尚未计算内容编号');
@@ -212,7 +213,7 @@ async function peerModalData(plugin: LocallySavePlugin): Promise<PeerModalData> 
 			data.notice = '尚未填写「同步包文件夹」。请在 设置 → 同步包 中填写。';
 			return data;
 		}
-		data.peers = readPeers(base, state.copyId);
+		data.peers = readPeers(base, state.copyId, plugin.vaultName());
 		return data;
 	} catch (error) {
 		return {

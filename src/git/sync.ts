@@ -226,7 +226,10 @@ async function salvageDroppedBundles(git: GitRunner, dir: string, layout: ShelfL
 			dropped.push(repoRel);
 			continue;
 		}
-		if (shelfRel.startsWith('.lsave-peers/')) peers.push(repoRel);
+		if (shelfRel.startsWith('.lsave-peers/')) {
+			if (marked.has(shelfRel)) continue; // 同一电脑同库被判定为旧的重复文件：这一轮提交删除
+			peers.push(repoRel);
+		}
 	}
 	// 对表文件：照旧从 HEAD 恢复（不是包，没有内容可留）
 	if (peers.length > 0) await git(['checkout', '--', ...peers.map(item => `:(top)${item}`)]);

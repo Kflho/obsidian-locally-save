@@ -1989,7 +1989,7 @@ async function removeSupersededChanges(
 		return missing;
 	};
 	/** 远程仓库上各台机器写来的 `peer` 记录（`.lsave-peers/<copyId>.json`）：按 copyId 取版本 */
-	const peers: PeerState[] = readPeers(options.outDir, header.source?.copyId ?? '');
+	const peers: PeerState[] = readPeers(options.outDir, header.source?.copyId ?? '', options.vaultName);
 	const peerGenerations = new Map<string, number>(peers.map(peer => [peer.copyId, peer.generation]));
 	const details: { name: string; bundleId: string | null; why: string }[] = [];
 	/**
