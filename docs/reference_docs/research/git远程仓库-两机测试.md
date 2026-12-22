@@ -14,7 +14,7 @@
    `<仓库>/.obsidian/plugins/locally-save/`，重载 Obsidian。
    （本机 `npm run build` 会自动同步到插件目录；另一台机器把这三个文件复制过去。）
 2. **Git**：装 Git for Windows，`git --version` 能出东西（插件里「测试连通性」也会替你查）。
-3. **同步包文件夹**（两台各填各的，必须在库**外面**，比如 `D:\LocallySaveBundles`）：
+3. **同步包文件夹**（两台各填各的，必须在库**外面**，比如 `D:\path\to\LocallySaveBundles`）：
    设置 → Locally Save → 同步包 →「同步包文件夹」。
 4. **Git 远程**：设置 → Git 远程：
    - 打开「启用 git 传输」；
@@ -46,12 +46,12 @@
 **A 机**
 
 1. 打开「导出同步包…」→ 把「导出完整副本」打开、「导出更新包」关掉 → 导出。
-   - 包会生成到 `D:\LocallySaveBundles\full\…lsave`；`git status` 里**不该**出现它（可能被忽略）。
+   - 包会生成到 `D:\path\to\LocallySaveBundles\full\…lsave`；`git status` 里**不该**出现它（可能被忽略）。
 2. 把这个 `.lsave` 复制给 B（U 盘 / 网盘 / 聊天软件都行）。
 
 **B 机**
 
-1. 把包放进 B 的 `D:\LocallySaveBundles\full\`（没有 `full` 文件夹就自己建一个）。
+1. 把包放进 B 的 `D:\path\to\LocallySaveBundles\full\`（没有 `full` 文件夹就自己建一个）。
 2. 命令面板 →「打开同步包并应用…」→ 选中它 → 检查一次报告 → 应用。
 3. 设置 → Git 远程 →「当前状态」→「看详情」：应该能看到 `另一台：状态 xxxx`。
 
@@ -132,7 +132,7 @@ B 自动应用**不会**替它删东西（删除是唯一不可逆的动作）�
 3. 命令「同步包更新记录…」：顶部 `我现在：状态 xxxx`，两边相同；
 4. 想再确认远程仓库：
    ```powershell
-   cd D:\LocallySaveBundles
+   cd D:\path\to\LocallySaveBundles
    git ls-files        # 只有 changes/… 与 .lsave-peers/…；不该有 full/…
    git log --oneline -5
    ```

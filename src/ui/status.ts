@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { Modal, Setting } from 'obsidian';
 import { describeLastActivity } from '../bundle/log';
 import { bundleBaseDir } from '../bundle/paths';
@@ -91,7 +92,59 @@ interface PeerModalData {
 	syncLine: string;
 	notice: string;
 	peers: PeerState[];
-	mine: string | null;
+	local: LocalPeerInfo;
+}
+
+/** 本机显示在「各电脑同步状态」表里所需的信息 */
+export interface LocalPeerInfo {
+	host: string;
+	vault: string;
+	copyId: string;
+	generation: number | null;
+	stateId: string | null;
+}
+
+/** 表格里的一行：本机排在最前，其他电脑按上报顺序排在后面 */
+export interface PeerTableRow {
+	isLocal: boolean;
+	host: string;
+	copyId: string;
+	vault: string;
+	generation: number | null;
+	stateId: string | null;
+	statusLabel: string;
+	statusTone: string;
+	at: number | null;
+}
+
+/** 把本机与其他电脑拼成同一张表的行数据（纯函数，测试直接运行） */
+export function buildPeerTableRows(peers: PeerState[], local: LocalPeerInfo): PeerTableRow[] {
+	const localRow: PeerTableRow = {
+		isLocal: true,
+		host: local.host || '未知电脑',
+		copyId: local.copyId,
+		vault: local.vault || '未记录',
+		generation: local.generation,
+		stateId: local.stateId,
+		statusLabel: '当前',
+		statusTone: 'local',
+		at: null,
+	};
+	const peerRows = peers.map(peer => {
+		const [statusLabel, statusTone] = peerLabel(peer, local.stateId);
+		return {
+			isLocal: false,
+			host: peer.host || '未知电脑',
+			copyId: peer.copyId,
+			vault: peer.vault || '未记录',
+			generation: peer.generation,
+			stateId: peer.stateId,
+			statusLabel,
+			statusTone,
+			at: peer.at,
+		};
+	});
+	return [localRow, ...peerRows];
 }
 
 /**
@@ -123,9 +176,8 @@ class PeerStatusModal extends Modal {
 		contentEl.createEl('p', { cls: 'locally-save-hint', text: this.data.syncLine });
 		if (this.data.notice) contentEl.createEl('p', { cls: 'locally-save-hint', text: this.data.notice });
 
-		if (this.data.peers.length > 0) {
-			this.renderTable(contentEl);
-		} else if (!this.data.notice) {
+		this.renderTable(contentEl);
+		if (this.data.peers.length === 0 && !this.data.notice) {
 			contentEl.createEl('p', {
 				cls: 'locally-save-hint',
 				text: '还没有其他电脑上报状态。其他电脑完成同步并上报后，表格中会出现对应记录。',
@@ -159,19 +211,22 @@ class PeerStatusModal extends Modal {
 			head.createEl('th', { text: title });
 		}
 		const body = table.createEl('tbody');
-		for (const peer of this.data.peers) {
+		for (const item of buildPeerTableRows(this.data.peers, this.data.local)) {
 			const row = body.createEl('tr');
 			const name = row.createEl('td', { cls: 'locally-save-peer-name' });
-			name.setText(peer.host || '未知电脑');
-			name.setAttribute('title', `${peer.host || '未知电脑'}\n${peer.copyId}`);
-			row.createEl('td', { text: peer.vault || '未记录' });
-			row.createEl('td', { text: `第 ${peer.generation} 版` });
-			const id = row.createEl('td', { cls: 'is-code', text: shortId(peer.stateId) });
-			id.setAttribute('title', peer.stateId ?? '尚未计算内容编号');
-			const [label, tone] = peerLabel(peer, this.data.mine);
+			name.createSpan({ cls: 'locally-save-peer-host', text: item.host });
+			if (item.isLocal) name.createSpan({ cls: 'locally-save-peer-self', text: '本机' });
+			name.setAttribute('title', `${item.host}\n${item.copyId || '尚未生成'}`);
+			row.createEl('td', { text: item.vault });
+			row.createEl('td', { text: item.generation === null ? '未记录' : `第 ${item.generation} 版` });
+			const id = row.createEl('td', { cls: 'is-code', text: shortId(item.stateId) });
+			id.setAttribute('title', item.stateId ?? '尚未计算内容编号');
 			const status = row.createEl('td');
-			status.createSpan({ cls: `locally-save-peer-status is-${tone}`, text: label });
-			row.createEl('td', { cls: 'is-num', text: dateTime(peer.at) });
+			status.createSpan({ cls: `locally-save-peer-status is-${item.statusTone}`, text: item.statusLabel });
+			row.createEl('td', {
+				cls: 'is-num',
+				text: item.at === null ? '—' : dateTime(item.at),
+			});
 		}
 	}
 
@@ -192,7 +247,13 @@ async function peerModalData(plugin: LocallySavePlugin): Promise<PeerModalData> 
 			syncLine: '尚未与 Git 远程同步。',
 			notice: '',
 			peers: [],
-			mine: state.stateId?.id ?? null,
+			local: {
+				host: localHostname(),
+				vault: plugin.vaultName(),
+				copyId: state.copyId,
+				generation: state.generation,
+				stateId: state.stateId?.id ?? null,
+			},
 		};
 		if (state.git) {
 			const parts = [`上次同步：${state.git.ok ? '成功' : '失败'} ${hhmm(state.git.at)}`];
@@ -219,8 +280,24 @@ async function peerModalData(plugin: LocallySavePlugin): Promise<PeerModalData> 
 		return {
 			generation: null, fullGeneration: null, stateId: null, fullHash: null,
 			syncLine: '', notice: `无法读取同步状态。原因：${describe(error)}。`,
-			peers: [], mine: null,
+			peers: [],
+			local: {
+				host: localHostname(),
+				vault: plugin.vaultName(),
+				copyId: '',
+				generation: null,
+				stateId: null,
+			},
 		};
+	}
+}
+
+/** 主机名读不到时不拖垮状态窗口，表格里会显示「未知电脑」 */
+function localHostname(): string {
+	try {
+		return os.hostname();
+	} catch {
+		return '';
 	}
 }
 

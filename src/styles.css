@@ -145,10 +145,29 @@
 }
 
 .locally-save-peer-name {
+	white-space: nowrap;
+}
+
+.locally-save-peer-host {
+	display: inline-block;
 	max-width: 16em;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	vertical-align: middle;
 	white-space: nowrap;
+}
+
+.locally-save-peer-self {
+	display: inline-block;
+	margin-left: 0.45em;
+	padding: 0 0.4em;
+	border-radius: var(--radius-s);
+	background: var(--background-modifier-hover);
+	color: var(--text-accent);
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	line-height: 1.5;
+	vertical-align: middle;
 }
 
 .locally-save-peer-status {
@@ -161,6 +180,7 @@
 .locally-save-peer-status.is-pending { color: var(--text-warning); }
 .locally-save-peer-status.is-error { color: var(--text-error); }
 .locally-save-peer-status.is-muted { color: var(--text-muted); }
+.locally-save-peer-status.is-local { color: var(--text-accent); }
 
 /* 同步包一行：两行信息 + 右侧动作；窄窗口下动作换到下一行 */
 .locally-save-row.is-bundle {
@@ -503,4 +523,40 @@
 
 .locally-save-facts li {
 	margin: 0.15em 0;
+}
+
+/* 同步包窗口：应用与导出共用一个界面，顶部两个标签切换各自控件 */
+.locally-save-tabs {
+	display: flex;
+	gap: 0.2em;
+	margin: 0.4em 0 0.9em;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.locally-save-tabs .locally-save-tab {
+	appearance: none;
+	background: transparent;
+	border: none;
+	border-bottom: 2px solid transparent;
+	border-radius: 0;
+	box-shadow: none;
+	padding: 0.4em 0.75em;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+}
+
+.locally-save-tabs .locally-save-tab:hover {
+	color: var(--text-normal);
+}
+
+.locally-save-tabs .locally-save-tab.is-active {
+	color: var(--text-normal);
+	border-bottom-color: var(--text-accent);
+	font-weight: 600;
+}
+
+.locally-save-panel.is-hidden,
+.locally-save-report.is-hidden {
+	display: none;
 }

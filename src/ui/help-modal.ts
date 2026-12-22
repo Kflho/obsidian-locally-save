@@ -25,8 +25,8 @@ export class BundleHelpModal extends Modal {
 		contentEl.createEl('h3', { text: '第一次使用' });
 		const steps = contentEl.createEl('ol', { cls: 'locally-save-facts' });
 		steps.createEl('li', { text: '两台电脑都打开 设置 → 同步包，填写「同步包文件夹」。这个文件夹放在仓库之外。' });
-		steps.createEl('li', { text: '在其中一台电脑上打开「导出同步包」，勾选「完整备份」并导出。这份完整备份是之后更新包的起点。' });
-		steps.createEl('li', { text: '把 .lsave 文件复制到另一台电脑，拖到 Obsidian 窗口，或打开「应用同步包」并选择这个文件。' });
+		steps.createEl('li', { text: '在其中一台电脑上打开「同步包」，在「导出同步包」标签勾选「完整备份」并导出。这份完整备份是之后更新包的起点。' });
+		steps.createEl('li', { text: '把 .lsave 文件复制到另一台电脑，拖到 Obsidian 窗口，或在「同步包」的「应用同步包」标签选择这个文件。' });
 		steps.createEl('li', { text: '先查看应用结果，确认新增、覆盖、删除的文件数，再点「应用」。' });
 
 		contentEl.createEl('h3', { text: '两种同步包' });
@@ -46,11 +46,11 @@ export class BundleHelpModal extends Modal {
 		const check = contentEl.createEl('ul', { cls: 'locally-save-facts' });
 		check.createEl('li', { text: '每台电脑都有一个内容编号。两台电脑的内容编号相同时，文件内容一致。' });
 		check.createEl('li', { text: '内容编号在导出或应用之后更新。' });
-		check.createEl('li', { text: '点击状态栏中的插件状态，或打开「各台电脑的同步状态」，可以查看内容编号与最后上报时间。' });
+		check.createEl('li', { text: '点击状态栏中的插件状态，或打开「各电脑同步状态」，可以查看本机与其他电脑的内容编号与最后上报时间；本机一行带有「本机」标记。' });
 
 		contentEl.createEl('h3', { text: '更换完整备份' });
 		const rebase = contentEl.createEl('ul', { cls: 'locally-save-facts' });
-		rebase.createEl('li', { text: '要让本电脑改用另一份完整备份，在「应用同步包」中选择它并应用。应用后，之后的更新包从这份完整备份算起。' });
+		rebase.createEl('li', { text: '要让本电脑改用另一份完整备份，在「同步包」的「应用同步包」标签选择它并应用。应用后，之后的更新包从这份完整备份算起。' });
 		rebase.createEl('li', { text: '其他电脑仍在使用旧完整备份时，先在「管理同步包」中导出一份从旧完整备份到新完整备份的更新包。' });
 		rebase.createEl('li', { text: '确认没有电脑再使用旧完整备份后，可以清理它。旧的完整备份移到回收站，可从回收站恢复。' });
 
@@ -64,7 +64,7 @@ export class BundleHelpModal extends Modal {
 		contentEl.createEl('h3', { text: '文件关联' });
 		this.paragraph('设置「文件关联」后，双击 .lsave 会用 Obsidian 打开并显示应用对话框。'
 			+ '关联只写入当前用户的注册表，不需要管理员权限，可以随时解除。');
-		this.paragraph('未设置关联时，把文件拖到 Obsidian 窗口，或在「应用同步包」中选择文件。');
+		this.paragraph('未设置关联时，把文件拖到 Obsidian 窗口，或在「同步包」的「应用同步包」标签选择文件。');
 
 		contentEl.createEl('h3', { text: '常见问题' });
 		const faq = contentEl.createEl('ul', { cls: 'locally-save-facts' });

@@ -21,7 +21,7 @@ import { deployArtifacts } from "./deploy.mjs";
 /** 项目根（本脚本在 `src/scripts/` 下）。 */
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** 交付包目录：`main.js` 产出到这里，manifest 与 styles 由构建时复制过来。 */
-const exportDir = path.join(projectRoot, "bin", "exports");
+const exportDir = path.join(projectRoot, "outputs");
 
 /** 构建成功后把仓库里的源文件复制进交付包，保证交付包能整包安装或上传。 */
 const copyExportAssets = {

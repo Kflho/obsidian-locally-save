@@ -11,7 +11,7 @@ import { bundleBaseDir, bundleDirForMode } from '../bundle/paths';
 import type { BundleMode } from '../bundle/paths';
 import { loadStateSync } from '../sync/state';
 import { anchorFingerprintOf, coerceAnchorFingerprint } from '../settings/model';
-import type { DropdownComponent, TextComponent } from 'obsidian';
+import type { DropdownComponent, TextComponent, ToggleComponent } from 'obsidian';
 import { BundleListView } from './bundle-list';
 import { renderShelfTools } from './shelf-tools';
 import { pickBundleFromDrop } from './drop';
@@ -26,21 +26,43 @@ const MAX_ROWS = 200;
 /** 报告里"包里点名了哪些文件"最多列几条 */
 const MAX_LISTED = 50;
 
+/** 导出 / 应用同步包的两个标签 */
+type BundleModalMode = 'apply' | 'export';
+
+interface ExportPreset {
+	/** 导出更新包；不传就保留当前勾选 */
+	wantChanges?: boolean;
+	/** 导出完整备份；不传就保留当前勾选 */
+	wantFull?: boolean;
+}
+
+export interface BundleModalOptions extends ExportPreset {
+	/** 默认打开哪个标签：命令、拖放与协议各自从对应的那一页进入 */
+	initialMode?: BundleModalMode;
+	/** 带进来的 .lsave 路径：打开后直接检查它 */
+	initialPath?: string;
+}
+
 /**
- * 导出同步包。
+ * 同步包窗口：**应用与导出合并在一个界面**。
  *
- * 两个选项都能在这里临时改：设置里的默认值只是"平时用哪个"，
- * 偶尔导一份完整备份给别人时不该被迫先去改设置。
+ * 两个动作共用的东西只画一份：同步包文件夹、包列表（含回收站）、远程仓库工具与底部按钮。
+ * 顶部两个标签只切换各自专属的控件：
+ * - 应用：拖放区、包文件路径、严格同步说明与检查报告；
+ * - 导出：导出内容开关、更新包起点 / 终点与写入位置。
+ *
+ * 列表每一行都能直接点「应用」—— 在导出页删完旧包、或刚导完一个包，不用换窗口。
  */
-export class ExportBundleModal extends Modal {
+export class BundleModal extends Modal {
 	private plugin: LocallySavePlugin;
+	private mode: BundleModalMode;
+	/** 共享：同步包文件夹（默认来自设置，窗口里可临时改） */
+	private dir: string;
+	private defaultDir: string;
+	// ---------------------------------------------------------- 导出
 	/** 两个**独立**的选项：可以都要（顺序见 plannedExportModes：先完整、后更新） */
 	private wantChanges = true;
 	private wantFull = false;
-	/** 用户自己填的值（可能为空 ＝ 用默认） */
-	private outDir: string;
-	/** 设置里那个包目录：显示成灰底提示，而不是预先写入输入框 */
-	private defaultDir: string;
 	/**
 	 * 更新包的起点与终点（`''` ＝ 最新，其余是**基准校验值**）。
 	 *
@@ -51,28 +73,292 @@ export class ExportBundleModal extends Modal {
 	private toState: string;
 	private fromDropdown: DropdownComponent | null = null;
 	private toDropdown: DropdownComponent | null = null;
-	private statusEl!: HTMLElement;
+	private changesToggle: ToggleComponent | null = null;
+	private fullToggle: ToggleComponent | null = null;
+	private exportPanelEl!: HTMLElement;
 	private whereEl!: HTMLElement;
-	/** 底下那份"已有的同步包"列表：导出完不用另开窗口就能一并清理 */
+	private statusEl!: HTMLElement;
+	// ---------------------------------------------------------- 应用
+	/** 跟列表里选中的包对应；拖进来的包也一样 */
+	private current: string | null = null;
+	private plan: ApplyPlan | null = null;
+	private pathInput: TextComponent | null = null;
+	/** 拖放的监听：Modal 不继承 Component，得自己挂、自己摘 */
+	private dropHost: HTMLElement | null = null;
+	private dropBindings: { name: string; handler: (event: Event) => void }[] = [];
+	/** 包列表：应用与导出共用同一个 */
 	private list: BundleListView | null = null;
+	private reportEl!: HTMLElement;
+	private primaryButton: {
+		setButtonText(text: string): unknown;
+		setDisabled(disabled: boolean): unknown;
+	} | null = null;
+	private applyTab: HTMLElement | null = null;
+	private exportTab: HTMLElement | null = null;
+	private applyPanelEl!: HTMLElement;
 
-	constructor(app: App, plugin: LocallySavePlugin, options: { wantChanges?: boolean; wantFull?: boolean } = {}) {
+	constructor(app: App, plugin: LocallySavePlugin, options: BundleModalOptions = {}) {
 		super(app);
 		this.plugin = plugin;
-		// 允许调用方预置勾选（比如"基准不一致 → 导一份完整备份发过去"那种方式）
-		if (options.wantChanges !== undefined) this.wantChanges = options.wantChanges;
-		if (options.wantFull !== undefined) this.wantFull = options.wantFull;
+		this.mode = options.initialMode ?? 'apply';
 		// 只显示"用户自己填的"；留空就是留空，别把默认值预先写入 ——
 		// 那样用户一删就变成"没填路径"，还得自己猜默认在哪儿
-		this.outDir = plugin.settings.bundleDir.trim();
+		this.dir = plugin.settings.bundleDir.trim();
 		this.defaultDir = bundleBaseDir(plugin.settings);
 		this.fromState = coerceAnchorFingerprint(plugin.settings.changesFromState);
 		this.toState = coerceAnchorFingerprint(plugin.settings.changesToState);
+		// 允许调用方预置勾选（比如"基准不一致 → 导一份完整备份发过去"那种方式）
+		if (options.wantChanges !== undefined) this.wantChanges = options.wantChanges;
+		if (options.wantFull !== undefined) this.wantFull = options.wantFull;
+		// 拖进来的包（或命令带过来的路径）：打开就直接检查它
+		this.current = options.initialPath?.trim() ? options.initialPath.trim() : null;
 	}
 
-	/** 此刻实际会用的根目录：在这个窗口里改过就用改的，否则就是设置里那个 */
+	/** 此刻实际要用的根目录：在这个窗口里改过就用改的，否则就是设置里那个 */
 	private effectiveDir(): string {
-		return bundleBaseDir({ ...this.plugin.settings, bundleDir: this.outDir });
+		return bundleBaseDir({ ...this.plugin.settings, bundleDir: this.dir });
+	}
+
+	onOpen(): void {
+		const { contentEl } = this;
+		contentEl.empty();
+		setupModal(this);
+		// 双击 .lsave 进来的：Obsidian 可能还在别的窗口后面 —— 把它叫到前台，
+		// 别让"点了没反应"。**不动窗口大小**（插件不该替用户决定窗口多大）
+		if (this.mode === 'apply') focusWindow();
+		contentEl.createEl('h2', { text: '同步包' });
+		contentEl.createEl('p', {
+			text: '导出或应用 .lsave 同步包。同步包文件夹、包列表与回收站由两个标签共用。',
+			cls: 'locally-save-hint',
+		});
+
+		this.renderTabs(contentEl);
+
+		// ---------------------------------------------------------- 共用：同步包文件夹
+		new Setting(contentEl)
+			.setName('同步包文件夹')
+			.setDesc('同步包文件夹默认取自设置，在这里修改只影响本次导出与列表。')
+			.addText(text => text
+				.setPlaceholder(this.defaultDir || '先在设置中填写「同步包文件夹」')
+				.setValue(this.dir)
+				.onChange(value => {
+					this.dir = value.trim();
+					this.renderWhere();
+					// 换了目录 → 可选的"状态"（＝那个目录里的完整备份）也跟着换
+					this.fillStateOptions();
+					this.list?.schedule();
+				}))
+			.addExtraButton(button => button
+				.setIcon('refresh-cw')
+				.setTooltip('重新列出')
+				.onClick(() => { void this.list?.refresh(); }));
+
+		// ---------------------------------------------------------- 应用标签的控件
+		this.applyPanelEl = contentEl.createDiv({ cls: 'locally-save-panel' });
+		const dropZone = this.applyPanelEl.createDiv({ cls: 'locally-save-drop' });
+		dropZone.createSpan({ text: '把 .lsave 文件拖入窗口' });
+		dropZone.createSpan({ text: '或使用「包文件路径」选择文件', cls: 'locally-save-drop-sub' });
+		this.wireDropTarget(contentEl, dropZone);
+
+		new Setting(this.applyPanelEl)
+			.setName('包文件路径')
+			.setDesc('也可以粘贴包文件的完整路径。')
+			.addText(text => {
+				this.pathInput = text;
+				text
+					.setPlaceholder('我的笔记-更新-第32版到第37版.lsave')
+					.onChange(value => {
+						const path = value.trim();
+						if (path) void this.select(path);
+					});
+			});
+
+		// ---------------------------------------------------------- 应用方式说明
+		// **没有可选项**（0.11 起）：完整备份与更新包都走严格同步 ——
+		// "应用完这个仓库就是包里的内容"是唯一一条能保证两边内容校验值立即一致的语义。
+		this.applyPanelEl.createEl('p', {
+			text: '应用方式：严格同步。包里的文件覆盖本电脑同名文件；本电脑多出的文件移到回收站；应用后仓库内容与包一致。',
+			cls: 'locally-save-hint',
+		});
+
+		// ---------------------------------------------------------- 导出标签的控件
+		this.exportPanelEl = contentEl.createDiv({ cls: 'locally-save-panel' });
+
+		// 两个独立选项，不是互斥的：都要就都勾上（导出时**先导完整备份、再导更新包**）
+		new Setting(this.exportPanelEl)
+			.setName('导出更新包')
+			.setDesc('只导出自上次完整备份以来改动的文件。其他电脑使用同一份完整备份时，可以直接应用。')
+			.addToggle(toggle => {
+				this.changesToggle = toggle;
+				toggle
+					.setValue(this.wantChanges)
+					.onChange(value => {
+						this.wantChanges = value;
+						this.renderWhere();
+					});
+			});
+
+		new Setting(this.exportPanelEl)
+			.setName('导出完整备份')
+			.setDesc('导出整个仓库，并作为之后更新包的起点。文件较大，每次都会重新生成。')
+			.addToggle(toggle => {
+				this.fullToggle = toggle;
+				toggle
+					.setValue(this.wantFull)
+					.onChange(value => {
+						this.wantFull = value;
+						this.renderWhere();
+					});
+			});
+
+		// 两个下拉的选项＝那个目录里的完整备份（外加「最新」）。与设置里那两个是同一项设置：改了会记住。
+		new Setting(this.exportPanelEl)
+			.setName('更新包起点')
+			.setDesc('更新包起点默认从本电脑当前使用的完整备份算起。其他电脑仍在使用更早的完整备份时，选择其他电脑当前使用的完整备份。')
+			.addDropdown(dropdown => {
+				this.fromDropdown = dropdown;
+				dropdown.onChange(value => {
+					this.fromState = value;
+					void this.persistStates();
+					this.renderWhere();
+				});
+			});
+
+		new Setting(this.exportPanelEl)
+			.setName('更新包终点')
+			.setDesc('默认导出到当前仓库。选择一份完整备份时，只导出到这份为止，内容取自它。')
+			.addDropdown(dropdown => {
+				this.toDropdown = dropdown;
+				dropdown.onChange(value => {
+					this.toState = value;
+					void this.persistStates();
+					this.renderWhere();
+				});
+			});
+
+		this.fillStateOptions();
+		this.whereEl = this.exportPanelEl.createEl('p', { cls: 'locally-save-hint' });
+		this.statusEl = this.exportPanelEl.createEl('p', { cls: 'locally-save-hint' });
+		this.renderWhere();
+
+		// ---------------------------------------------------------- 共用：包列表
+		this.list = new BundleListView(this.plugin, contentEl, {
+			baseDir: () => this.effectiveDir(),
+			actionLabel: '应用',
+			onAction: item => {
+				// 在导出页也能直接应用某一行的包：先切到应用标签，报告才看得见
+				this.setMode('apply');
+				void this.selectThenApply(item.file);
+			},
+			onSelect: item => {
+				if (this.mode === 'apply') void this.select(item.file);
+			},
+			// 选中的包被移走了：报告留着只会让人以为它还在，清掉并说明一句
+			onRemove: file => {
+				if (this.current !== file) return;
+				this.current = null;
+				this.plan = null;
+				this.refreshPrimary();
+				this.reportEl.setText('选中的同步包已移入回收站，请重新选择。');
+			},
+			// 回收站那一行也显示：在这里删掉的包，得能在这儿看见、也能在这儿清掉
+			showTrash: true,
+			// 「本机现在基于第几代、内容校验值是什么」：判断"这个包该不该应用"要拿它跟包里的编号对
+			showPosition: true,
+			emptyText: '同步包文件夹里没有 .lsave 文件。',
+		});
+		this.reportEl = contentEl.createDiv({ cls: 'locally-save-report' });
+		this.reportEl.setText('先选择一个同步包。选择后这里会显示应用结果，包括新增、覆盖与删除的文件。');
+
+		// 远程仓库那两个动作（刷新包 / 合并相邻的更新包）共用一套
+		renderShelfTools(contentEl, this.app, this.plugin, () => this.effectiveDir(), () => {
+			void this.list?.refresh();
+		});
+
+		new Setting(contentEl)
+			.addButton(button => {
+				this.primaryButton = button
+					.setButtonText(this.mode === 'apply' ? '应用' : '导出')
+					.setCta()
+					.setDisabled(this.mode === 'apply' && this.plan === null)
+					.onClick(() => {
+						if (this.mode === 'apply') void this.apply();
+						else void this.run();
+					});
+				return button;
+			})
+			.addButton(button => button
+				.setButtonText('关闭')
+				.onClick(() => this.close()));
+
+		this.updateModeUi();
+		void this.list.refresh();
+
+		// 拖进来的 / 命令带过来的包：先写入输入框（让人看清是哪个文件），再直接检查
+		if (this.current) {
+			this.pathInput?.setValue(this.current);
+			this.list.markSelected(this.current);
+			void this.select(this.current);
+		}
+	}
+
+	/** 顶部两个标签：应用与导出各一页，下面共用同一个文件夹与列表 */
+	private renderTabs(parent: HTMLElement): void {
+		const bar = parent.createDiv({ cls: 'locally-save-tabs' });
+		const add = (mode: BundleModalMode, label: string): HTMLElement => {
+			const button = bar.createEl('button', { text: label, cls: 'locally-save-tab' });
+			button.addEventListener('click', () => { this.setMode(mode); });
+			return button;
+		};
+		this.applyTab = add('apply', '应用同步包');
+		this.exportTab = add('export', '导出同步包');
+	}
+
+	/** 切标签：只换各自专属的控件与底部主按钮，列表与文件夹保持原样 */
+	private setMode(mode: BundleModalMode): void {
+		this.mode = mode;
+		this.updateModeUi();
+	}
+
+	private updateModeUi(): void {
+		this.applyPanelEl?.toggleClass('is-hidden', this.mode !== 'apply');
+		this.exportPanelEl?.toggleClass('is-hidden', this.mode !== 'export');
+		this.reportEl?.toggleClass('is-hidden', this.mode !== 'apply');
+		this.applyTab?.toggleClass('is-active', this.mode === 'apply');
+		this.exportTab?.toggleClass('is-active', this.mode === 'export');
+		this.refreshPrimary();
+	}
+
+	/** 底部主按钮跟着标签走：应用要有算好的报告才亮，导出随时可点 */
+	private refreshPrimary(): void {
+		if (!this.primaryButton) return;
+		if (this.mode === 'apply') {
+			this.primaryButton.setButtonText('应用');
+			this.primaryButton.setDisabled(this.plan === null);
+		} else {
+			this.primaryButton.setButtonText('导出');
+			this.primaryButton.setDisabled(false);
+		}
+	}
+
+	/** 从应用报告里的"导出一份完整备份发过去"跳回本窗口的导出标签 */
+	private showExportTab(options: ExportPreset = {}): void {
+		if (options.wantChanges !== undefined) {
+			this.wantChanges = options.wantChanges;
+			this.changesToggle?.setValue(this.wantChanges);
+		}
+		if (options.wantFull !== undefined) {
+			this.wantFull = options.wantFull;
+			this.fullToggle?.setValue(this.wantFull);
+		}
+		this.setMode('export');
+		this.renderWhere();
+	}
+
+	onClose(): void {
+		this.unwireDropTarget();
+		this.plugin.reportProgress(null);
+		this.contentEl.empty();
 	}
 
 	/**
@@ -176,109 +462,6 @@ export class ExportBundleModal extends Modal {
 		const from = this.pickedAnchor(this.fromState);
 		const fromText = `第 ${from?.generation ?? '?'} 版`;
 		return `本次导出：${fromText} → ${toText}（起点为你选择的完整备份${tail}）`;
-	}
-
-	onOpen(): void {
-		const { contentEl } = this;
-		contentEl.empty();
-		setupModal(this);
-		contentEl.createEl('h2', { text: '导出同步包' });
-		contentEl.createEl('p', {
-			text: '把整个仓库或改动的部分导出为一个 .lsave 文件，复制到另一台电脑应用。',
-			cls: 'locally-save-hint',
-		});
-
-		// 两个独立选项，不是互斥的：都要就都勾上（导出时**先导完整备份、再导更新包**）
-		new Setting(contentEl)
-			.setName('导出更新包')
-			.setDesc('只导出自上次完整备份以来改动的文件。其他电脑使用同一份完整备份时，可以直接应用。')
-			.addToggle(toggle => toggle
-				.setValue(this.wantChanges)
-				.onChange(value => {
-					this.wantChanges = value;
-					this.renderWhere();
-				}));
-
-		new Setting(contentEl)
-			.setName('导出完整备份')
-			.setDesc('导出整个仓库，并作为之后更新包的起点。文件较大，每次都会重新生成。')
-			.addToggle(toggle => toggle
-				.setValue(this.wantFull)
-				.onChange(value => {
-					this.wantFull = value;
-					this.renderWhere();
-				}));
-
-		new Setting(contentEl)
-			.setName('同步包文件夹')
-			.setDesc('同步包文件夹默认使用设置中的路径。在这里修改只影响本次导出。')
-			.addText(text => text
-				.setPlaceholder(this.defaultDir || '先在设置中填写「同步包文件夹」')
-				.setValue(this.outDir)
-				.onChange(value => {
-					this.outDir = value.trim();
-					this.renderWhere();
-					// 换了目录 → 可选的"状态"（＝那个目录里的完整备份）也跟着换
-					this.fillStateOptions();
-					this.list?.schedule();
-				}));
-
-		// ---------------------------------------------------------- 更新包的起点与终点
-		// 两个下拉的选项＝那个目录里的完整备份（外加「最新」）。与设置里那两个是同一项设置：改了会记住。
-		new Setting(contentEl)
-			.setName('更新包起点')
-			.setDesc('更新包起点默认从本电脑当前使用的完整备份算起。其他电脑仍在使用更早的完整备份时，选择其他电脑当前使用的完整备份。')
-			.addDropdown(dropdown => {
-				this.fromDropdown = dropdown;
-				dropdown.onChange(value => {
-					this.fromState = value;
-					void this.persistStates();
-					this.renderWhere();
-				});
-			});
-
-		new Setting(contentEl)
-			.setName('更新包终点')
-			.setDesc('默认导出到当前仓库。选择一份完整备份时，只导出到这份为止，内容取自它。')
-			.addDropdown(dropdown => {
-				this.toDropdown = dropdown;
-				dropdown.onChange(value => {
-					this.toState = value;
-					void this.persistStates();
-					this.renderWhere();
-				});
-			});
-
-		this.fillStateOptions();
-
-		this.whereEl = contentEl.createEl('p', { cls: 'locally-save-hint' });
-		this.statusEl = contentEl.createEl('p', { cls: 'locally-save-hint' });
-		this.renderWhere();
-
-		// 同时可以管理：包包数量多了、看到过时的，不用关掉这个窗再去导入弹窗里删
-		this.list = new BundleListView(this.plugin, contentEl, {
-			baseDir: () => this.effectiveDir(),
-			// 回收站那一行也显示：在**这个**弹窗里删掉的包，得能在这儿看到它去哪了
-			showTrash: true,
-			// 本机现在那一行：选"从哪个状态"时要拿它跟对方报的校验值对
-			showPosition: true,
-			emptyText: '同步包文件夹里还没有 .lsave 文件。',
-		});
-		void this.list.refresh();
-		// 远程仓库那两个动作（刷新包 / 合并相邻的更新包）**直接放在这个窗口里**：
-		// 用户提的"管理同步包那个窗口我根本不会打开，功能都移动到导出包和导入包界面"
-		renderShelfTools(contentEl, this.app, this.plugin, () => this.effectiveDir(), () => {
-			void this.list?.refresh();
-		});
-
-		new Setting(contentEl)
-			.addButton(button => button
-				.setButtonText('导出')
-				.setCta()
-				.onClick(() => { void this.run(); }))
-			.addButton(button => button
-				.setButtonText('取消')
-				.onClick(() => this.close()));
 	}
 
 	/** 显示本次导出的目标文件夹与版本范围 */
@@ -446,171 +629,14 @@ export class ExportBundleModal extends Modal {
 		if (written.length > 0) this.list?.markSelected(written[written.length - 1] as string);
 	}
 
-	onClose(): void {
-		this.plugin.reportProgress(null);
-		this.contentEl.empty();
-	}
-}
-
-/**
- * 打开同步包并应用 —— **先出报告，再决定应不应用**。
- *
- * 报告里的"同步程度"就是接收方最想知道的那件事：
- * 这个包跟本地差多少、里面有多少是本地也改过的（会留冲突副本）、
- * 会不会删东西、应用完这个仓库会变成什么样。
- */
-export class ApplyBundleModal extends Modal {
-	private plugin: LocallySavePlugin;
-	/** 用户自己填的值（可能为空 ＝ 用默认） */
-	private dir: string;
-	/** 留空时会用的默认位置：显示成灰底提示 */
-	private defaultDir: string;
-	private current: string | null = null;
-	private plan: ApplyPlan | null = null;
-	/**
-	 * **应用方式没得选**（0.11 起）：完整备份与更新包都走**严格同步** ——
-	 * 包里点名的文件一律用包里的版本、`header.deleted` 点名的照删、
-	 * 本地多出来的文件也移到回收目录，应用完**仓库 == 包送到的状态**。
-	 * 想"合着来"的旧档位（按设置 / 以我为准 / 两边都留）只会合出一个
-	 * 谁都不是的状态，界面不再提供（引擎里还剩 `normal` 给自动接收那条保守的路用）。
-	 */
-	private pathInput: TextComponent | null = null;
-	/** 拖放的监听：Modal 不继承 Component，得自己挂、自己摘 */
-	private dropHost: HTMLElement | null = null;
-	private dropBindings: { name: string; handler: (event: Event) => void }[] = [];
-	/** 包列表（与导出弹窗、管理弹窗共用一套：选中、打开文件夹、复制路径、删除） */
-	private list: BundleListView | null = null;
-	private reportEl!: HTMLElement;
-	private applyButton: { setDisabled(disabled: boolean): unknown } | null = null;
-
-	constructor(app: App, plugin: LocallySavePlugin, initialPath?: string) {
-		super(app);
-		this.plugin = plugin;
-		// 只显示"用户自己填的"，留空就是留空（灰字提示设置里那个包目录）
-		this.dir = plugin.settings.bundleDir.trim();
-		this.defaultDir = bundleBaseDir(plugin.settings);
-		// 拖进来的包（或命令带过来的路径）：打开就直接检查它
-		this.current = initialPath?.trim() ? initialPath.trim() : null;
-	}
-
-	onOpen(): void {
-		const { contentEl } = this;
-		contentEl.empty();
-		setupModal(this);
-		// 双击 .lsave 进来的：Obsidian 可能还在别的窗口后面 —— 把它叫到前台，
-		// 别让"点了没反应"。**不动窗口大小**（以前有个"最大化"开关，删了：
-		// 进度有状态栏，插件不该替用户决定窗口多大）
-		focusWindow();
-		contentEl.createEl('h2', { text: '应用同步包' });
-		contentEl.createEl('p', {
-			text: '选择一个 .lsave 文件，先查看应用结果，再决定是否应用。',
-			cls: 'locally-save-hint',
-		});
-
-		// 拖放区：从资源管理器拖入，或在下方粘贴路径
-		const dropZone = contentEl.createDiv({ cls: 'locally-save-drop' });
-		dropZone.createSpan({ text: '把 .lsave 文件拖入窗口' });
-		dropZone.createSpan({ text: '或使用「包文件路径」选择文件', cls: 'locally-save-drop-sub' });
-		this.wireDropTarget(contentEl, dropZone);
-
-		new Setting(contentEl)
-			.setName('同步包文件夹')
-			.setDesc('同步包文件夹默认使用设置中的路径。本窗口会列出其中的完整备份与更新包。')
-			.addText(text => text
-				.setPlaceholder(this.defaultDir || '先在设置中填写「同步包文件夹」')
-				.setValue(this.dir)
-				.onChange(value => {
-					this.dir = value.trim();
-					this.list?.schedule();
-				}))
-			.addExtraButton(button => button
-				.setIcon('refresh-cw')
-				.setTooltip('重新列出')
-				.onClick(() => { void this.list?.refresh(); }));
-
-		new Setting(contentEl)
-			.setName('包文件路径')
-			.setDesc('也可以粘贴包文件的完整路径。')
-			.addText(text => {
-				this.pathInput = text;
-				text
-					.setPlaceholder('我的笔记-更新-第32版到第37版.lsave')
-					.onChange(value => {
-						const path = value.trim();
-						if (path) void this.select(path);
-					});
-			});
-
-		// ---------------------------------------------------------- 应用方式
-		// **没有可选项**（0.11 起）：完整备份与更新包都走严格同步 ——
-		// "应用完这个仓库就是包里的内容"是唯一一条能保证两边内容校验值立即一致的语义，
-		// 所以这一部分只是一个说明，不是控件。
-		contentEl.createEl('p', {
-			text: '应用方式：严格同步。包里的文件覆盖本电脑同名文件；本电脑多出的文件移到回收站；应用后仓库内容与包一致。',
-			cls: 'locally-save-hint',
-		});
-
-		// 列表与导入弹窗、管理弹窗共用：行内按钮直接**应用**这个包（用户提的："包检查直接改成应用"）
-		this.list = new BundleListView(this.plugin, contentEl, {
-			baseDir: () => this.effectiveDir(),
-			actionLabel: '应用',
-			onAction: item => { void this.selectThenApply(item.file); },
-			onSelect: item => { void this.select(item.file); },
-			// 选中的包被移走了：报告留着只会让人以为它还在，清掉并说明一句
-			onRemove: file => {
-				if (this.current !== file) return;
-				this.current = null;
-				this.plan = null;
-				this.applyButton?.setDisabled(true);
-				this.reportEl.setText('选中的同步包已移入回收站，请重新选择。');
-			},
-			// 回收站那一行也显示：在这里删掉的包，得能在这儿看见、也能在这儿清掉
-			showTrash: true,
-			// 「本机现在基于第几代、内容校验值是什么」：判断"这个包该不该应用"要拿它跟包里的编号对
-			showPosition: true,
-			emptyText: '同步包文件夹里没有 .lsave 文件。',
-		});
-		this.reportEl = contentEl.createDiv({ cls: 'locally-save-report' });
-		this.reportEl.setText('先选择一个同步包。选择后这里会显示应用结果，包括新增、覆盖与删除的文件。');
-		// 远程仓库那两个动作（刷新包 / 合并相邻的更新包）也放这儿：不用再开「管理同步包」
-		renderShelfTools(contentEl, this.app, this.plugin, () => this.effectiveDir(), () => {
-			void this.list?.refresh();
-		});
-		new Setting(contentEl)
-			.addButton(button => {
-				this.applyButton = button
-					.setButtonText('应用')
-					.setCta()
-					.setDisabled(true)
-					.onClick(() => { void this.apply(); });
-				return button;
-			})
-			.addButton(button => button
-				.setButtonText('关闭')
-				.onClick(() => this.close()));
-
-		void this.list.refresh();
-
-		// 拖进来的 / 命令带过来的包：先写入输入框（让人看清是哪个文件），再直接检查
-		if (this.current) {
-			this.pathInput?.setValue(this.current);
-			this.list.markSelected(this.current);
-			void this.select(this.current);
-		}
-	}
-
-	/** 此刻实际要去找的根目录：在这个窗口里改过就用改的，否则就是设置里那个 */
-	private effectiveDir(): string {
-		return bundleBaseDir({ ...this.plugin.settings, bundleDir: this.dir });
-	}
-
 	/** 选中一个包：只读地算一遍，把报告画出来 */
 	private async select(file: string): Promise<void> {
 		this.current = file;
+		this.pathInput?.setValue(file);
 		// 高亮同步到列表上（拖进来 / 粘路径进来的包不在"点一行"这种方式上）
 		this.list?.markSelected(file);
 		this.plan = null;
-		this.applyButton?.setDisabled(true);
+		this.refreshPrimary();
 		this.reportEl.empty();
 		this.reportEl.setText('正在检查这个包…');
 		await this.replan();
@@ -671,6 +697,7 @@ export class ApplyBundleModal extends Modal {
 			return;
 		}
 		// 同步更新输入框：让用户看清"拖进来的到底是哪个文件"
+		this.setMode('apply');
 		this.pathInput?.setValue(path);
 		void this.select(path);
 	}
@@ -713,12 +740,13 @@ export class ApplyBundleModal extends Modal {
 	private async replan(): Promise<void> {
 		const file = this.current;
 		if (!file) return;
-		this.applyButton?.setDisabled(true);
+		this.plan = null;
+		this.refreshPrimary();
 		try {
 			const plan = await planBundleApply(this.optionsFor(file));
 			this.plan = plan;
 			this.renderReport(plan);
-			this.applyButton?.setDisabled(false);
+			this.refreshPrimary();
 		} catch (error) {
 			this.reportEl.empty();
 			this.reportEl.setText(`无法打开该同步包。原因：${describe(error)}。`);
@@ -731,7 +759,7 @@ export class ApplyBundleModal extends Modal {
 			 * 按它镜像对齐再应用（`baselineOverride`）—— 现场是"我记的基准是老遗留，
 			 * 包里写的那个起点才是对的"。
 			 */
-			this.applyButton?.setDisabled(true);
+			this.refreshPrimary();
 			const hint = baselineResetHint(error);
 			if (hint) {
 				const tip = this.reportEl.createEl('p', {
@@ -874,7 +902,7 @@ export class ApplyBundleModal extends Modal {
 					cls: 'locally-save-mini',
 				});
 				align.addEventListener('click', () => {
-					new ExportBundleModal(this.app, this.plugin, { wantChanges: false, wantFull: true }).open();
+					this.showExportTab({ wantChanges: false, wantFull: true });
 				});
 			} else {
 				this.reportEl.createEl('p', {
@@ -1290,12 +1318,6 @@ export class ApplyBundleModal extends Modal {
 			this.plugin.log.debug('应用后上报状态失败（下一轮同步还会再试）', error);
 		}
 	}
-
-	onClose(): void {
-		this.unwireDropTarget();
-		this.plugin.reportProgress(null);
-		this.contentEl.empty();
-	}
 }
 
 function describe(error: unknown): string {
@@ -1413,5 +1435,19 @@ class ConfirmApplyModal extends Modal {
 
 	onClose(): void {
 		this.contentEl.empty();
+	}
+}
+
+/** 命令 / 按钮入口：打开合并后的窗口并停在「导出同步包」标签 */
+export class ExportBundleModal extends BundleModal {
+	constructor(app: App, plugin: LocallySavePlugin, options: ExportPreset = {}) {
+		super(app, plugin, { ...options, initialMode: 'export' });
+	}
+}
+
+/** 命令 / 拖放 / 协议入口：打开合并后的窗口并停在「应用同步包」标签 */
+export class ApplyBundleModal extends BundleModal {
+	constructor(app: App, plugin: LocallySavePlugin, initialPath?: string) {
+		super(app, plugin, { initialMode: 'apply', initialPath });
 	}
 }

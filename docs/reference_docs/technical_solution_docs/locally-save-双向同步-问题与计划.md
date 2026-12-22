@@ -13,7 +13,7 @@
 
 ## 1. 环境（对面已回）
 
-- **对面有 vault**（不是只装插件）：`D:\data\online\software\common\obsidian`；
+- **对面有 vault**（不是只装插件）：观测目录下的 `obsidian` 仓库根；
   插件 `0.15.7`，Obsidian `1.8.10`，Windows；最近没在改 locally-save / 远程同步；
 - 各库 HEAD（对面，按 name / remote 对齐）：locally-save `bed51d6`、
   kf-personal-development `ce02a4e`、kf-proposal-exports `aa31225`、
